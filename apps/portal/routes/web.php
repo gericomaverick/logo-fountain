@@ -3,6 +3,7 @@
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\DashboardController;
 use App\Http\Controllers\Pages\ProjectConceptsController;
+use App\Http\Controllers\Pages\ProjectMessagesController;
 use App\Http\Controllers\Pages\ProjectOverviewController;
 use App\Http\Middleware\EnforceSessionCap;
 use App\Models\User;
@@ -42,6 +43,7 @@ Route::get('/dashboard', DashboardController::class)->middleware('auth.verified'
 Route::get('/project/{id}', [ProjectOverviewController::class, 'show'])->middleware('auth.verified')->name('project.overview');
 Route::get('/project/{id}/concepts', [ProjectConceptsController::class, 'gallery'])->middleware('auth.verified')->name('project.concepts');
 Route::get('/project/{id}/concept/{conceptId}', [ProjectConceptsController::class, 'show'])->middleware('auth.verified')->name('project.concept');
+Route::get('/project/{id}/messages', [ProjectMessagesController::class, 'show'])->middleware('auth.verified')->name('project.messages');
 
 // Dev-only routes: local and testing, never production or staging. Decided when the routes load, so
 // `route:cache` on a production box leaves them out (tests/Feature/DevUiRouteTest.php).
@@ -122,6 +124,8 @@ if (app()->environment(['local', 'testing'])) {
 
     // Story 1.9: the customer and admin shells with sample props. `?section=` picks the page, so the
     // section tabs are real links between URLs (unknown values fall back to a page outside a project).
+    // Story 6.10: the Messages page with fixture props (the spec stubs /api/projects/{id}/messages and read-state). `?new=1` shows the Messages tab dot.
+    Route::get('/dev/project-messages', fn (Request $request) => Inertia::render('Project/Messages', ['projectId' => '00000000-0000-4000-8000-000000000001', 'snapshot' => ['hasNewConcepts' => false, 'hasNewMessages' => $request->boolean('new'), 'latestBrief' => ['answers' => ['brandName' => 'Northvale Coffee']]], 'user' => ['id' => 'u1', 'name' => 'Sam Rivera', 'email' => 'sam@example.com']]))->name('dev.project-messages');
     Route::get('/dev/ui/shells', fn (Request $request) => Inertia::render('Dev/UiShells', [
         'shell' => 'customer',
         'section' => $request->string('section', 'overview')->limit(20, '')->toString(),
