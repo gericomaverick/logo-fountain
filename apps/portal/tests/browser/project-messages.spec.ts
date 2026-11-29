@@ -62,7 +62,7 @@ test('@messages @ui empty and load-error states', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
-test('@messages @ui send: trimmed body posted once, composer cleared, message shown', async ({ page }) => {
+test('@messages @ui send: trimmed body posted once, composer cleared and focused, message shown', async ({ page }) => {
     const st = await stub(page);
     await page.goto('/dev/project-messages');
     await expect(thread(page)).toBeVisible();
@@ -70,6 +70,8 @@ test('@messages @ui send: trimmed body posted once, composer cleared, message sh
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(thread(page)).toContainText('A new question');
     await expect(page.getByRole('textbox', { name: 'Write a message' })).toHaveValue('');
+    // Focus returns to the composer after a send (as ConceptFeedback does), so the next message can be typed at once.
+    await expect(page.getByRole('textbox', { name: 'Write a message' })).toBeFocused();
     expect(st.posts).toEqual([JSON.stringify({ body: 'A new question' })]);
 });
 

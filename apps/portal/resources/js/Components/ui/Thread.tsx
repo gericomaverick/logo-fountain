@@ -1,5 +1,5 @@
 import { CircleAlert, MessageSquare, Send } from 'lucide-react';
-import type { FormEvent, ReactNode } from 'react';
+import type { FormEvent, ReactNode, Ref } from 'react';
 
 import { Button } from '@/Components/ui/Button';
 import { EmptyState } from '@/Components/ui/EmptyState';
@@ -138,10 +138,12 @@ type ComposerProps = {
     /** The send button's label ("Send", "Send a comment"). */
     sendLabel?: string;
     disabledReason?: string | null;
+    /** The textarea, so a page can return focus to it after a send (UX §12). */
+    inputRef?: Ref<HTMLTextAreaElement>;
 };
 
 /** The thread composer: Enter sends, Shift+Enter adds a line (lib/chat-messages shouldSendOnKey). */
-export function ThreadComposer({ label = 'Message', value, onChange, onSend, sending = false, error, sendLabel = 'Send', disabledReason }: ComposerProps) {
+export function ThreadComposer({ label = 'Message', value, onChange, onSend, sending = false, error, sendLabel = 'Send', disabledReason, inputRef }: ComposerProps) {
     const empty = value.trim() === '';
     const submit = (event?: FormEvent) => {
         event?.preventDefault();
@@ -157,6 +159,7 @@ export function ThreadComposer({ label = 'Message', value, onChange, onSend, sen
             ) : null}
             <Field label={label} hint="Press Enter to send, Shift+Enter for a new line.">
                 <Textarea
+                    ref={inputRef}
                     rows={3}
                     value={value}
                     onChange={(e) => onChange(e.currentTarget.value)}

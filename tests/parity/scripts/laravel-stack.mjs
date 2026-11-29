@@ -100,6 +100,12 @@ try {
   // parity-marker races the first postgres start (exit 2 on a cold volume); a second `up` finds it ready.
   try { docker(["up", "-d", "web", "worker"]); } catch { docker(["up", "-d", "web", "worker"]); }
   await waitFor(`${BASE}/up`, 300_000);
+  // The portal stack answers through nginx. Anything else on this port (another project's `php artisan serve` on
+  // 127.0.0.1:8000 answered every request with its own 404, 2026-11-28, story 6.10) is not this stack: stop here.
+  const up = await fetch(`${BASE}/up`);
+  if (!/nginx/i.test(up.headers.get("server") ?? "")) {
+    throw new Error(`${BASE} is answered by something other than this portal stack (Server: ${up.headers.get("server") ?? "none"}, X-Powered-By: ${up.headers.get("x-powered-by") ?? "none"}): free port ${PORT} or set PARITY_LARAVEL_PORT`);
+  }
   const cfg = await fetch(`${STRIPE_URL}/__config`, { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ webhookUrl: `http://host.docker.internal:${PORT}/api/stripe/webhook` }) });
   if (!cfg.ok) throw new Error(`stripe-fake /__config failed (${cfg.status})`);

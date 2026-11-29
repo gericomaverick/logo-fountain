@@ -28,6 +28,7 @@ export default function Messages({ projectId, snapshot, user }: Props) {
     const [sending, setSending] = useState(false);
     const [sendError, setSendError] = useState<string | null>(null);
     const [seen, setSeen] = useState(false);
+    const box = useRef<HTMLTextAreaElement>(null);
     const guard = useRef(false);
 
     const load = useCallback(async () => {
@@ -65,6 +66,7 @@ export default function Messages({ projectId, snapshot, user }: Props) {
                 setSendError(messageError(payload, 'We couldn’t send your message. Please try again.'));
             } else {
                 setText('');
+                box.current?.focus();
                 await load();
             }
         } catch {
@@ -103,7 +105,7 @@ export default function Messages({ projectId, snapshot, user }: Props) {
                 onRetry={() => void load()}
                 empty={<p className="text-base text-fg-2">No messages yet. Say hello, or ask your designer anything.</p>}
             />
-            <ThreadComposer label="Write a message" value={text} onChange={setText} onSend={() => void send()} sending={sending} error={sendError} />
+            <ThreadComposer label="Write a message" value={text} onChange={setText} onSend={() => void send()} sending={sending} error={sendError} inputRef={box} />
         </CustomerShell>
     );
 }
