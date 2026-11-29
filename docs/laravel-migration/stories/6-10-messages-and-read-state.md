@@ -68,3 +68,5 @@ Owner: approve key screens, then the UI half. X-16/DV-17 end-to-end needs 7.9's 
 - **`RATE_LIMITED` mapping is idle:** the message routes have no throttle, so the page never gets that code. The mapping is there only in case one is added.
 - **`real-messages.spec.ts`:** desktop only, by the convention for `@real` specs. It runs once per seed: it sends a message into the seeded project, so a rerun needs a fresh seed.
 - **Not updated:** the same specs against Next were NOT run. `converted-tags.txt`, the feature inventory and the test-port ledger were NOT updated. The browser screenshots `screens/messages-{desktop,mobile}.png` were not looked at, so the layout is visually unchecked.
+
+- UI8: Messages page is a chat window (bordered, sunken bg, scrolling thread kept at newest, composer in a surface footer); Messages.tsx only, Thread unchanged.

@@ -20,6 +20,7 @@ type Props = {
 const JSON_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' };
 
 export default function Messages({ projectId, snapshot, user }: Props) {
+    const scroller = useRef<HTMLDivElement>(null);
     const base = `/project/${projectId}`;
     const url = `/api/projects/${projectId}/messages`;
     const [messages, setMessages] = useState<ThreadMessage[] | null>(null);
@@ -44,6 +45,11 @@ export default function Messages({ projectId, snapshot, user }: Props) {
             setLoadError(e instanceof Error ? e.message : 'Please try again.');
         }
     }, [url, projectId]);
+
+    useEffect(() => {
+        const el = scroller.current;
+        if (el) el.scrollTop = el.scrollHeight;
+    }, [messages]);
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from an external system; state is set after the await
@@ -95,17 +101,23 @@ export default function Messages({ projectId, snapshot, user }: Props) {
         >
             <Head title={`${brand}: Messages`} />
             <h1 className="text-2xl font-semibold text-fg">Messages</h1>
-            <Thread
-                label="Messages with your designer"
-                messages={messages ?? []}
-                viewerId={user.id}
-                today={new Date()}
-                loading={messages === null && !loadError}
-                error={loadError}
-                onRetry={() => void load()}
-                empty={<p className="text-base text-fg-2">No messages yet. Say hello, or ask your designer anything.</p>}
-            />
-            <ThreadComposer label="Write a message" value={text} onChange={setText} onSend={() => void send()} sending={sending} error={sendError} inputRef={box} />
+            <div className="flex flex-col overflow-hidden rounded-lg border border-divider bg-sunken">
+                <div ref={scroller} className="max-h-[60vh] min-h-64 overflow-y-auto p-4 md:p-5">
+                <Thread
+                    label="Messages with your designer"
+                    messages={messages ?? []}
+                    viewerId={user.id}
+                    today={new Date()}
+                    loading={messages === null && !loadError}
+                    error={loadError}
+                    onRetry={() => void load()}
+                    empty={<p className="text-base text-fg-2">No messages yet. Say hello, or ask your designer anything.</p>}
+                />
+                </div>
+                <div className="border-t border-divider bg-surface p-4 md:p-5">
+    <ThreadComposer label="Write a message" value={text} onChange={setText} onSend={() => void send()} sending={sending} error={sendError} inputRef={box} />
+                </div>
+            </div>
         </CustomerShell>
     );
 }
