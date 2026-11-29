@@ -13,7 +13,9 @@
 // script POSTs stripe-fake's webhookUrl to the Laravel stack. Postmark is not used here (MAIL_MAILER=smtp).
 // Env: PARITY_LARAVEL_PORT (8000), PARITY_LARAVEL_PROJECT (lf-parity-laravel), PORTAL_*_PORT.
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gateToRegex } from "./gate.mjs";
@@ -115,7 +117,13 @@ try {
   };
   for (const k of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AI_AGENT"]) delete suiteEnv[k];
   status = 0;
+  // adapters/seed.ts keeps the shared-baseline marker in a tmp dir keyed only by PARITY_DATABASE_URL, so it outlives
+  // the stack: a new stack on the same URL then skipped seeding (no admin user), and --repeat runs piled login hits
+  // into the address rate limit (both seen as INVALID_CREDENTIALS in J8, 2026-11-29, story 6.10). Forget it before
+  // every run so the first shared holder reseeds. Same path as seed.ts `coordinationDir`.
+  const baselineMarker = join(tmpdir(), `lf-parity-db-${createHash("sha256").update(suiteEnv.PARITY_DATABASE_URL).digest("hex").slice(0, 16)}`, "baseline");
   for (let i = 1; i <= repeat; i++) {
+    rmSync(baselineMarker, { force: true });
     console.log(`\n=== parity run on Laravel ${i}/${repeat} (gate ${gate}${only ? `, only ${only}` : ""}) ===`);
     const code = await new Promise((resolve) => {
       const child = spawn("npx", ["playwright", "test", "--grep", grep, ...extra], { cwd: root, env: suiteEnv, stdio: "inherit" });
