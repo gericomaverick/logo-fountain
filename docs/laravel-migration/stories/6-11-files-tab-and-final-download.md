@@ -58,3 +58,8 @@ Files-tab UI, invoices page (C-18), `@finals&@ui` and `@invoices&@ui` after the 
 ## Addendum 2026-11-24
 - `tests/Concurrency/FinalDownloadRaceTest.php` (`pg-race`, child mode `final-download` in `Children/race.php`): two parallel first downloads give one DELIVERED transition (version +1), one `state_changed` audit, a signed URL for every winner, and no URL for a loser (409 `FINAL_DOWNLOAD_CONFLICT` allowed by design).
 - `bin/test`: first full run 2206 passed, 1 failed (`ConceptApiTest` signed-URL `X-Amz-Date` one second apart: a signed-URL timing flake; fixed here by comparing the URL path only, since `freezeTime` did not reach the signer); re-run of that file plus the new race test: 9 passed, exit 0.
+
+## UI half (2026-11-30)
+- `/project/{id}/files` (`ProjectFilesController`, `Pages/Project/Files.tsx`, `lib/finals.ts`): final ZIP row (generic name "Final logo files (ZIP)" + ready date from the snapshot timeline; the API serves one ZIP, no per-file list) with one Download (POST `/api/projects/{id}/finals`, signed URL only used to start the download), empty state, sentences for FINAL_ZIP_NOT_AVAILABLE / FINAL_DOWNLOAD_CONFLICT / UNAUTHORIZED; project invoices and receipts from `/api/projects/{id}/invoices` with retry. 404 for non-member/unknown/malformed, admin redirected. Overview already links FINAL_FILES_READY to Files with "Download ZIP" (unchanged).
+- Tests: `tests/Feature/ProjectFilesPageTest.php` (7), DevUiRouteTest, `tests/browser/project-files.spec.ts`. `bin/test` 2261 passed; `bin/ui-test` ok; browser project-files/messages/concepts passed.
+- **Not run:** real-stack spec, parity `@finals&@ui`/`@approval` (admin finals upload is Epic 7), screenshots (owner: function only), dark mode.
