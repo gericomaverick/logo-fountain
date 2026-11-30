@@ -1,6 +1,6 @@
 # Story 6.12: Account, theme and invoices page
 
-**Status:** review, **API half only** (UI half pending the owner's key-screen approval) · **DoD variant:** Conversion · **Epic:** 6 · **Covers:** C-17, C-18, C-19, DV-3 · **Gate:** `@settings&@api`, `@settings&@ui`, `@invoices&@ui` · **After:** 4.7, 5.7, 1.7. Test mode only.
+**Status:** review, API and UI halves built · **DoD variant:** Conversion · **Epic:** 6 · **Covers:** C-17, C-18, C-19, DV-3 · **Gate:** `@settings&@api`, `@settings&@ui`, `@invoices&@ui` · **After:** 4.7, 5.7, 1.7. Test mode only.
 
 ## Story
 As a signed-in client, I can set my first and last name, keep my theme choice and see all my invoices.
