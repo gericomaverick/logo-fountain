@@ -38,3 +38,11 @@ Next's four `route.test.ts` cases are all matched (stored, email fallback, trim 
 
 ## J9 / J11 page-object stubs
 `tests/parity/pages/settings.ts` (`settingsPagesFor`, `accountPagesFor`) is UI only: J9 (`j9-settings.spec.ts`: name, invoices table, password change) and J11 (`j11-logout.spec.ts`: sign-out, back button, protected pages) are `@ui` journeys driving pages; their API parts (`PUT /api/profile`, `GET /api/invoices`, logout) exist already. The stubs wait on the UI.
+
+## UI half record
+
+- Pages: `/account` (`Pages/Account/Settings.tsx`: name via PUT /api/profile, password via POST /api/auth/password then `/login?password=updated`, theme via the existing ThemeSwitcher, kept in `localStorage` `lf-theme`; no server theme route, as in Next) and `/invoices` (`Pages/Account/Invoices.tsx`: GET /api/invoices in a DataTable, PDF, hosted or receipt link, else "Unavailable"). Controller `AccountController`; dev routes `/dev/account`, `/dev/invoices`; helpers `resources/js/lib/account.ts`.
+- Errors use the real codes (INVALID_FIRST_NAME, INVALID_LAST_NAME, CURRENT_PASSWORD_INVALID, INVALID_PASSWORD_CHANGE, RATE_LIMITED, UNAUTHORIZED). Typed values stay on error; both forms have a ref double-submit guard.
+- Admin: may open both pages as in Next; only the Invoices hint is hidden.
+- Gaps: the profile `email` null-vs-Next-fallback follow-up is unchanged (PHPStan says `Profile::email` is never null, so no change was made). `tests/parity/pages/laravel/settings.ts` is still "not implemented"; parity settings gates were not run.
+- Checks: `bin/test` 2261 passed; `bin/ui-test` 246 unit pass; `tests/browser/account-settings.spec.ts` 18 passed (desktop+phone, port 18087); `real-account.spec.ts` passed on the real stack (REAL_STACK_ACCOUNT=1, hand-seeded user).
