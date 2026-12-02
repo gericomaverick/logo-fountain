@@ -77,7 +77,7 @@ export function Button({
         <HeroButton
             {...(rest as object)}
             type={type}
-            onClick={handleClick}
+            onClick={handleClick as never}
             aria-disabled={inert || undefined}
             aria-busy={loading || undefined}
             aria-describedby={describedBy(ariaDescribedBy, disabled && reasonId)}
