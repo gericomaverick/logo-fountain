@@ -1,6 +1,6 @@
-# Story 6.6: Brief submission and read-only brief (API half)
+# Story 6.6: Brief submission and read-only brief
 
-**Status:** review (API half only; UI waits for the owner's key-screen approval) · **DoD variant:** Conversion · **Epic:** 6 · **Covers:** C-07, N-13, N-15 · **Gate:** `@brief&@api` (UI: `@brief&@ui`, pending) · **After:** 6.5. Test mode only.
+**Status:** review (API half; UI half: read-only page below, submit built in 6.5's wizard) · **DoD variant:** Conversion · **Epic:** 6 · **Covers:** C-07, N-13, N-15 · **Gate:** `@brief&@api` (UI: `@brief&@ui`) · **After:** 6.5. Test mode only.
 
 ## Story
 As a client I can submit my brief once; as a client or admin I can read the submitted brief.
@@ -52,6 +52,6 @@ UI half. Owner: D-04 needs the admin brief page (Epic 7).
 
 ## UI half (read-only brief page)
 Built: `/project/{id}/brief` (`ProjectBriefPageController`, `Pages/Project/Brief.tsx`, reusable `Components/project/BriefDocument.tsx`, section labels in `lib/brief.ts`), dev route `/dev/project-brief`. Shows every answer by section with Next's labels, version and date; props hand-picked from the snapshot; 404 for non-member/unknown/malformed ids; admin redirected to `/admin/projects/{id}`. Not submitted: an empty state pointing back to the overview.
-**Not built (waits for story 6.5):** the wizard, and the submit action (confirmation dialog, checkbox, POST `/api/projects/{id}/brief`): in Next, submission is the wizard's review step, so there is no submit control on the read-only page. 6.5 takes over this URL when no brief exists. Next has no uploaded brief references, so there are no download links. Only the latest version is shown (Next lists up to eight).
+**Built later in story 6.5 (UI half), was not here:** the wizard, and the submit action (confirmation dialog, checkbox, POST `/api/projects/{id}/brief`): in Next, submission is the wizard's review step, so there is no submit control on the read-only page. 6.5 takes over this URL when no brief exists. Next has no uploaded brief references, so there are no download links. Only the latest version is shown (Next lists up to eight).
 Tests: `tests/Feature/ProjectBriefPageTest.php`, `tests/browser/project-brief.spec.ts` (`@brief @ui`). Run: `bin/test` 2267 passed; `bin/ui-test` 246 pass; browser 4 passed (port 18087).
 Not run: real-stack spec, parity brief gates, screenshots.
