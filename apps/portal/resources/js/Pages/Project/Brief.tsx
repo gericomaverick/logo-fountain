@@ -1,17 +1,15 @@
 import { Head, router } from '@inertiajs/react';
 
 import { BriefDocument } from '@/Components/project/BriefDocument';
+import { BriefWizard } from '@/Components/project/BriefWizard';
 import { Panel } from '@/Components/ui/Card';
-import { EmptyState } from '@/Components/ui/EmptyState';
-import { Link } from '@/Components/ui/Link';
 import { CustomerShell, type CustomerSection } from '@/Layouts/CustomerShell';
 import { logoutAndVerifySession } from '@/lib/auth';
 import { formatDate } from '@/lib/media';
 
 /**
- * Story 6.6 UI half (C-07; UX §14 "Brief (submitted)"): the submitted brief, read-only, with its version and date. Before submission there is no brief to show:
- * the wizard (story 6.5, not built) will take over this URL; until then the page says so and points back to the overview. Submitting is the wizard's review
- * step (POST /api/projects/{id}/brief), so there is no action here.
+ * Story 6.6 UI half (C-07; UX §14 "Brief (submitted)"): the submitted brief, read-only, with its version and date. Before submission this URL is the
+ * brief wizard (story 6.5 UI half, C-05/C-06): sections, autosaved drafts, review and submit (Components/project/BriefWizard).
  */
 type Props = {
     projectId: string;
@@ -53,12 +51,7 @@ export default function Brief({ projectId, snapshot, user }: Props) {
                     </div>
                 </Panel>
             ) : (
-                <Panel title="Your brief">
-                    <EmptyState as="h3" title="You haven’t sent your brief yet">
-                        {snapshot.hasBriefDraft ? 'Your saved answers are kept. ' : ''}
-                        The brief form isn’t available in this version of the portal yet. <Link href={base}>Back to overview</Link>
-                    </EmptyState>
-                </Panel>
+                <BriefWizard projectId={projectId} />
             )}
         </CustomerShell>
     );
