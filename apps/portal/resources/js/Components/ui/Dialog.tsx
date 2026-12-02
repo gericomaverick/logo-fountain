@@ -85,14 +85,9 @@ export function CloseButton({ busy, className }: { busy: boolean; className?: st
 
 export function Dialog({ open, onOpenChange, trigger, title, description, busy = false, footer, tone = 'default', children }: DialogProps) {
     const [inner, setInner] = useState(false);
-    const returnTo = useRef<HTMLElement | null>(null);
     const isOpen = open ?? inner;
     const change = (next: boolean) => {
         if (!next && busy) return;
-        if (next) {
-            const active = document.activeElement;
-            returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
-        }
         setInner(next);
         onOpenChange?.(next);
     };
