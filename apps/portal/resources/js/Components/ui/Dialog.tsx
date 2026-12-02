@@ -1,7 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Modal } from '@heroui/react';
 import { X } from 'lucide-react';
-import { cloneElement, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { cx } from '@/lib/ui';
 
@@ -85,6 +85,7 @@ export function CloseButton({ busy, className }: { busy: boolean; className?: st
 
 export function Dialog({ open, onOpenChange, trigger, title, description, busy = false, footer, tone = 'default', children }: DialogProps) {
     const [inner, setInner] = useState(false);
+    const descriptionId = useId();
     const isOpen = open ?? inner;
     const change = (next: boolean) => {
         if (!next && busy) return;
@@ -103,7 +104,8 @@ export function Dialog({ open, onOpenChange, trigger, title, description, busy =
             >
                 <Modal.Container>
                     <Modal.Dialog
-                        aria-busy={busy || undefined}
+                        {...(description ? { 'aria-describedby': descriptionId } : {})}
+                        render={(dom) => <section {...dom} aria-busy={busy || undefined} />}
                         data-tone={tone}
                         className={cx('flex flex-col gap-6 border', tone === 'danger' ? 'border-danger' : 'border-divider')}
                     >
@@ -112,7 +114,11 @@ export function Dialog({ open, onOpenChange, trigger, title, description, busy =
                                 <Modal.Header className="flex items-start justify-between gap-4">
                                     <div className="flex flex-col gap-2">
                                         <Modal.Heading className="text-lg font-semibold text-fg">{title}</Modal.Heading>
-                                        {description ? <p className="text-base text-fg-2">{description}</p> : null}
+                                        {description ? (
+                                            <p id={descriptionId} className="text-base text-fg-2">
+                                                {description}
+                                            </p>
+                                        ) : null}
                                     </div>
                                     <button
                                         type="button"

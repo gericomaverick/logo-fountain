@@ -73,14 +73,16 @@ export function Button({
     };
 
     // Never HeroUI's isDisabled (it drops focus): aria-disabled keeps the button reachable (AGENTS.md).
+    // React Aria filters aria-busy and aria-disabled out of the DOM props, so the native <button>
+    // is rendered here (`render`) with them added back. onClick stays with React Aria's press
+    // handling, which also calls it for Enter and Space.
     const button = (
         <HeroButton
             {...(rest as object)}
             type={type}
             onClick={handleClick as never}
-            aria-disabled={inert || undefined}
-            aria-busy={loading || undefined}
             aria-describedby={describedBy(ariaDescribedBy, disabled && reasonId)}
+            render={(dom) => <button {...dom} aria-disabled={inert || undefined} aria-busy={loading || undefined} />}
             data-variant={variant}
             variant={VARIANT[variant]}
             size={size === 'sm' ? 'sm' : 'md'}

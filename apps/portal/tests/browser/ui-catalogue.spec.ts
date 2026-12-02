@@ -22,9 +22,9 @@ async function settleAnimations(page: Page) {
     );
 }
 
-async function seriousViolations(page: Page, disableRules: string[] = []) {
+async function seriousViolations(page: Page) {
     await settleAnimations(page);
-    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).disableRules(disableRules).analyze();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
     return violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
 }
 
@@ -92,12 +92,38 @@ test.describe('L7a accessibility @visual', () => {
             await openCatalogue(page, theme);
             for (const [name, open] of Object.entries(OVERLAYS)) {
                 await open(page);
-                // Radix Select is always modal: it aria-hides the page while it's open, and those
-                // elements stay focusable in the DOM. Focus can't reach them (the listbox traps it,
-                // asserted in 'the select is labelled…'), so only that rule is skipped, only here.
-                expect(await seriousViolations(page, name === 'select' ? ['aria-hidden-focus'] : []), name).toEqual([]);
+                expect(await seriousViolations(page), name).toEqual([]);
                 await page.keyboard.press('Escape');
             }
+        });
+
+        // HeroUI adoption: Button, Input, Select and Dialog, each on its own, closed and open/busy
+        // (the desktop and phone projects run it at both sizes).
+        test(`Button, Input, Select and Dialog each have no serious axe violations (${theme}) @visual`, async ({ page }) => {
+            await page.clock.install();
+            await openCatalogue(page, theme);
+            const scoped = async (selector: string) => {
+                await settleAnimations(page);
+                const { violations } = await new AxeBuilder({ page }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();
+                return violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => n.target.join(' ')).join(', ')})`);
+            };
+            expect(await scoped('#buttons'), 'Button').toEqual([]);
+            expect(await scoped('#text'), 'Input').toEqual([]);
+            expect(await scoped('#selects'), 'Select').toEqual([]);
+
+            await OVERLAYS.select!(page);
+            expect(await scoped('[role="listbox"]'), 'Select, open').toEqual([]);
+            await page.keyboard.press('Escape');
+
+            await OVERLAYS.dialog!(page);
+            expect(await scoped('[role="dialog"]'), 'Dialog').toEqual([]);
+            await page.keyboard.press('Escape');
+
+            await page.getByRole('button', { name: 'Open submitting dialog' }).click();
+            const sending = page.getByRole('dialog', { name: 'Send your brief?' });
+            await sending.getByRole('button', { name: 'Send brief' }).click();
+            await expect(sending.getByRole('button', { name: 'Sending…' })).toHaveAttribute('aria-busy', 'true');
+            expect(await scoped('[role="dialog"]'), 'Dialog, busy').toEqual([]);
         });
     }
 });
@@ -117,6 +143,13 @@ test.describe('Dialog and Confirm @visual', () => {
             expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
         }
         await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+
+        // The Close button returns focus to the trigger too.
+        await page.keyboard.press('Enter');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Close' }).click();
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
     });

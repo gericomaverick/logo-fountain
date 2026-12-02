@@ -375,6 +375,18 @@
     }
 }
 
+/* §13 over HeroUI: its components draw a focus ring (box-shadow) and set outline: none in the
+   components layer, which beats the base rule above. Unlayered, so it wins over every layer:
+   HeroUI controls drop the ring and get our 2 px accent outline instead (heroui-adoption.md). */
+:is([data-rac], [data-slot]):is(:focus, [data-focused='true'], [data-focus-visible='true']) {
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+}
+:is([data-rac], [data-slot]):is(:focus-visible, [data-focus-visible='true']) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
 /* Story 1.8b: the "in progress" fill of the allowance meter (UX §7, §11), striped so it differs
  * from "used" by pattern as well as colour (§8.1). Here because it's built from colour tokens. */
 @utility bg-stripes-in-progress {

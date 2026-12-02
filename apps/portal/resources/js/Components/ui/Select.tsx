@@ -54,7 +54,24 @@ export function Select({
             onBlur={onBlur}
             disabledKeys={options.filter((o) => o.disabled).map((o) => o.value)}
         >
-            <HeroSelect.Trigger id={id} {...aria} aria-readonly={readOnly || undefined} className="min-h-11">
+            {/* React Aria renders a button named by the current value. Like the select-only combobox
+                pattern (and the old Radix trigger), ours is a combobox named by the Field's <label for>,
+                with its value as content; aria-invalid and aria-readonly are filtered by React Aria, so
+                they are added back on the native element. */}
+            <HeroSelect.Trigger
+                id={id}
+                className="min-h-11"
+                render={({ 'aria-labelledby': _valueId, ...dom }) => (
+                    <button
+                        {...dom}
+                        {...aria}
+                        role="combobox"
+                        aria-expanded={dom['aria-expanded']}
+                        aria-controls={dom['aria-controls']}
+                        aria-readonly={readOnly || undefined}
+                    />
+                )}
+            >
                 <HeroSelect.Value />
                 <HeroSelect.Indicator />
             </HeroSelect.Trigger>
