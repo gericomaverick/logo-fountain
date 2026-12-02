@@ -4,6 +4,7 @@ use App\Models\ClientMembership;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\ProjectBrief;
+use App\Models\ProjectBriefDraft;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\SessionRows;
@@ -87,4 +88,30 @@ it('redirects an admin to the admin workspace', function () {
 it('serves the dev fixture, submitted and not', function () {
     $this->get('/dev/project-brief')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Project/Brief')->has('snapshot.latestBrief.answers'));
     $this->get('/dev/project-brief?brief=0')->assertInertia(fn (Assert $page) => $page->where('snapshot.latestBrief', null));
+});
+
+// Story 6.5 UI half (C-05, C-06): the wizard on this page saves and restores through the draft API. What it does on load and after
+// a reload, end to end as the signed-in member: the draft round-trips with inner spacing kept, the page reports it, and another
+// client's member can neither read nor overwrite it (404, not 403: the project's existence is not confirmed).
+it('round-trips the wizard\'s draft for the member, and 404s it for anyone else', function () {
+    config(['portal.public_site_url' => 'https://app.example.com']);
+    $project = Project::factory()->create(['status' => 'AWAITING_BRIEF']);
+    $other = Project::factory()->create(['status' => 'AWAITING_BRIEF']);
+    $outsider = bpMember($other);
+    bpSignIn(bpMember($project));
+    $this->withHeaders(['Origin' => 'https://app.example.com']);
+    $answers = ['brandName' => 'Northvale', 'offerSummary' => "Beans.\n\n  Online."];
+
+    $this->putJson("/api/projects/{$project->id}/brief/draft", ['answers' => $answers])->assertOk()->assertJsonPath('ok', true);
+    $this->getJson("/api/projects/{$project->id}/brief/draft")->assertOk()->assertJsonPath('draft.answers.offerSummary', "Beans.\n\n  Online.");
+    $this->get("/project/{$project->id}/brief")->assertOk()->assertInertia(fn (Assert $page) => $page->where('snapshot.latestBrief', null)->where('snapshot.hasBriefDraft', true));
+
+    bpSignIn($outsider);
+    $this->withHeaders(['Origin' => 'https://app.example.com']);
+    $this->getJson("/api/projects/{$project->id}/brief/draft")->assertNotFound()->assertJsonPath('error.code', 'PROJECT_NOT_FOUND');
+    $this->putJson("/api/projects/{$project->id}/brief/draft", ['answers' => ['brandName' => 'Hijack']])->assertNotFound();
+    $full = ['brandName' => 'N', 'industry' => 'I', 'offerSummary' => 'O', 'audiencePrimary' => 'A', 'businessGoals' => 'B', 'brandPersonality' => 'P', 'styleDirection' => 'S', 'usageContexts' => 'U'];
+    $this->postJson("/api/projects/{$project->id}/brief", $full)->assertNotFound(); // a valid brief, so membership is what refuses it
+    $this->get("/project/{$project->id}/brief")->assertNotFound();
+    expect(((array) ProjectBriefDraft::query()->find($project->id)?->answers)['brandName'] ?? null)->toBe('Northvale');
 });
