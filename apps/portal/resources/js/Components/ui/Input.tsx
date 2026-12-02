@@ -1,3 +1,4 @@
+import { Input as HeroInput } from '@heroui/react';
 import type { ComponentPropsWithRef } from 'react';
 
 import { controlClass, useFieldControl } from '@/Components/ui/Field';
@@ -10,5 +11,5 @@ type Props = Omit<ComponentPropsWithRef<'input'>, 'className' | 'style' | 'id' |
 
 export function Input({ type = 'text', ...rest }: Props) {
     const { invalid, ...wiring } = useFieldControl();
-    return <input {...rest} {...wiring} type={type} className={controlClass(invalid)} />;
+    return <HeroInput {...rest} {...wiring} type={type} fullWidth className={controlClass(invalid)} />;
 }

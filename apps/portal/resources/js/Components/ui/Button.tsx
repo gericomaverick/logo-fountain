@@ -1,3 +1,4 @@
+import { Button as HeroButton } from '@heroui/react';
 import { useId, type ComponentPropsWithRef, type MouseEvent, type ReactNode } from 'react';
 
 import { cx, describedBy } from '@/lib/ui';
@@ -29,15 +30,16 @@ type Props = Omit<ComponentPropsWithRef<'button'>, 'className' | 'disabled' | 's
     width?: 'auto' | 'full' | 'phone';
 };
 
-const VARIANT: Record<ButtonVariant, string> = {
-    primary: 'border-transparent bg-accent text-accent-fg hover:bg-accent-text',
-    secondary: 'border-border bg-surface text-fg hover:bg-sunken',
-    ghost: 'border-transparent bg-transparent text-fg-2 hover:bg-sunken hover:text-fg',
-    danger: 'border-transparent bg-danger text-accent-fg hover:bg-danger/90',
+/** Our four variants onto HeroUI's (the colours come from HeroUI's variables, mapped to our tokens in app.css). */
+const VARIANT: Record<ButtonVariant, 'primary' | 'outline' | 'ghost' | 'danger'> = {
+    primary: 'primary',
+    secondary: 'outline',
+    ghost: 'ghost',
+    danger: 'danger',
 };
 
 const SIZE: Record<ButtonSize, string> = {
-    sm: 'min-h-8 px-3 pointer-coarse:min-h-11',
+    sm: 'min-h-8 pointer-coarse:min-h-11',
     md: 'min-h-11 px-5',
 };
 
@@ -70,26 +72,23 @@ export function Button({
         onClick?.(event);
     };
 
+    // Never HeroUI's isDisabled (it drops focus): aria-disabled keeps the button reachable (AGENTS.md).
     const button = (
-        <button
-            {...rest}
+        <HeroButton
+            {...(rest as object)}
             type={type}
             onClick={handleClick}
             aria-disabled={inert || undefined}
             aria-busy={loading || undefined}
             aria-describedby={describedBy(ariaDescribedBy, disabled && reasonId)}
             data-variant={variant}
-            className={cx(
-                'inline-flex items-center justify-center gap-2 rounded-md border text-sm font-semibold transition-colors select-none',
-                SIZE[size],
-                WIDTH[width],
-                disabled ? 'cursor-not-allowed border-divider bg-sunken text-fg-3' : VARIANT[variant],
-                loading && 'cursor-progress',
-            )}
+            variant={VARIANT[variant]}
+            size={size === 'sm' ? 'sm' : 'md'}
+            className={cx(SIZE[size], WIDTH[width], disabled && 'cursor-not-allowed opacity-60', loading && 'cursor-progress')}
         >
             {icon}
             {loading && loadingLabel ? loadingLabel : children}
-        </button>
+        </HeroButton>
     );
 
     if (!disabled) return button;

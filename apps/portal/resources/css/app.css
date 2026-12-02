@@ -10,6 +10,7 @@
  * media-query block below follows the system preference, so first paint is never wrong.
  */
 @import 'tailwindcss';
+@import '@heroui/styles';
 
 @source '../../storage/framework/views/*.php';
 @source '../js/**/*.tsx';
@@ -199,6 +200,52 @@
             --shadow-overlay: none;
         }
     }
+}
+
+/* ---------- HeroUI trial: HeroUI's semantic variables mapped onto our tokens (no raw colours) ---------- */
+:root,
+:root[data-theme='dark'],
+:root[data-theme='light'] {
+    --background: var(--color-bg);
+    --foreground: var(--color-fg);
+    --surface: var(--color-surface);
+    --surface-foreground: var(--color-fg);
+    --surface-secondary: var(--color-sunken);
+    --surface-secondary-foreground: var(--color-fg);
+    --surface-tertiary: var(--color-sunken);
+    --surface-tertiary-foreground: var(--color-fg);
+    --overlay: var(--color-surface);
+    --overlay-foreground: var(--color-fg);
+    --muted: var(--color-fg-3);
+    --accent: var(--color-accent);
+    --accent-foreground: var(--color-accent-fg);
+    --accent-hover: var(--color-accent-text);
+    --accent-soft: var(--color-accent-soft);
+    --accent-soft-foreground: var(--color-accent-text);
+    --accent-soft-hover: var(--color-accent-soft);
+    --default: var(--color-sunken);
+    --default-foreground: var(--color-fg);
+    --default-hover: var(--color-divider);
+    --success: var(--color-success);
+    --success-foreground: var(--color-accent-fg);
+    --warning: var(--color-warning);
+    --warning-foreground: var(--color-accent-fg);
+    --danger: var(--color-danger);
+    --danger-foreground: var(--color-accent-fg);
+    --danger-soft: var(--color-danger-soft);
+    --danger-soft-foreground: var(--color-danger);
+    --border: var(--color-divider);
+    --separator: var(--color-divider);
+    --focus: var(--color-accent);
+    --link: var(--color-accent-text);
+    --field-background: var(--color-surface);
+    --field-foreground: var(--color-fg);
+    --field-placeholder: var(--color-fg-3);
+    --field-border: var(--color-border);
+    --field-radius: var(--radius-sm);
+    --radius: var(--radius-md);
+    --field-shadow: none;
+    --backdrop: color-mix(in srgb, var(--color-fg) 40%, transparent);
 }
 
 @layer base {

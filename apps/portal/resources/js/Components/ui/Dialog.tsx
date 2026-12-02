@@ -1,6 +1,7 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { Modal } from '@heroui/react';
 import { X } from 'lucide-react';
-import { useRef, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { cx } from '@/lib/ui';
 
@@ -83,34 +84,60 @@ export function CloseButton({ busy, className }: { busy: boolean; className?: st
 }
 
 export function Dialog({ open, onOpenChange, trigger, title, description, busy = false, footer, tone = 'default', children }: DialogProps) {
-    const behaviour = useOverlayBehaviour(busy, onOpenChange);
+    const [inner, setInner] = useState(false);
+    const returnTo = useRef<HTMLElement | null>(null);
+    const isOpen = open ?? inner;
+    const change = (next: boolean) => {
+        if (!next && busy) return;
+        if (next) {
+            const active = document.activeElement;
+            returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        }
+        setInner(next);
+        onOpenChange?.(next);
+    };
 
     return (
-        <DialogPrimitive.Root {...(open === undefined ? {} : { open })} {...behaviour.root}>
-            {trigger ? <DialogPrimitive.Trigger asChild>{trigger}</DialogPrimitive.Trigger> : null}
-            <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className={overlayClass} />
-                <DialogPrimitive.Content
-                    {...behaviour.content}
-                    {...(description ? {} : { 'aria-describedby': undefined })}
-                    aria-busy={busy || undefined}
-                    data-tone={tone}
-                    className={cx(
-                        'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-y-auto rounded-lg border bg-surface p-6 shadow-overlay animate-fade-in',
-                        tone === 'danger' ? 'border-danger' : 'border-divider',
-                    )}
-                >
-                    <div className="flex items-start justify-between gap-4">
-                        <div className="flex flex-col gap-2">
-                            <DialogPrimitive.Title className="text-lg font-semibold text-fg">{title}</DialogPrimitive.Title>
-                            {description ? <DialogPrimitive.Description className="text-base text-fg-2">{description}</DialogPrimitive.Description> : null}
-                        </div>
-                        <CloseButton busy={busy} className="-mt-2 -mr-2 shrink-0" />
-                    </div>
-                    {children ? <div className="flex flex-col gap-4 text-base text-fg">{children}</div> : null}
-                    {footer ? <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-end">{footer}</div> : null}
-                </DialogPrimitive.Content>
-            </DialogPrimitive.Portal>
-        </DialogPrimitive.Root>
+        <>
+            {trigger ? cloneElement(trigger, { onClick: () => change(true) } as object) : null}
+            <Modal.Backdrop
+                isOpen={isOpen}
+                onOpenChange={change}
+                isDismissable={!busy}
+                isKeyboardDismissDisabled={busy}
+            >
+                <Modal.Container>
+                    <Modal.Dialog
+                        aria-busy={busy || undefined}
+                        data-tone={tone}
+                        className={cx('flex flex-col gap-6 border', tone === 'danger' ? 'border-danger' : 'border-divider')}
+                    >
+                        {({ close }) => (
+                            <>
+                                <Modal.Header className="flex items-start justify-between gap-4">
+                                    <div className="flex flex-col gap-2">
+                                        <Modal.Heading className="text-lg font-semibold text-fg">{title}</Modal.Heading>
+                                        {description ? <p className="text-base text-fg-2">{description}</p> : null}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        aria-label="Close"
+                                        aria-disabled={busy || undefined}
+                                        onClick={() => {
+                                            if (!busy) close();
+                                        }}
+                                        className="-mt-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-fg-2 hover:bg-sunken hover:text-fg aria-disabled:cursor-not-allowed aria-disabled:text-fg-3"
+                                    >
+                                        <X aria-hidden="true" size={20} strokeWidth={1.5} />
+                                    </button>
+                                </Modal.Header>
+                                {children ? <Modal.Body className="flex flex-col gap-4 text-base text-fg">{children}</Modal.Body> : null}
+                                {footer ? <Modal.Footer className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-end">{footer}</Modal.Footer> : null}
+                            </>
+                        )}
+                    </Modal.Dialog>
+                </Modal.Container>
+            </Modal.Backdrop>
+        </>
     );
 }
