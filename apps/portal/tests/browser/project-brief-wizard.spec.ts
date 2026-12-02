@@ -100,9 +100,9 @@ test('@brief @ui a reload restores the draft, spaces and line breaks kept', asyn
     await expect(save(page)).toHaveText(/^Saved to your account at /);
     expect(state.puts.at(-1)!.answers.offerSummary).toBe(typed);
 
-    // This tab's copy wins on reload; like Next (brief-draft.ts parseBriefDraft) it comes back trimmed at the ends, inner spacing intact.
+    // The account draft wins over this tab's copy on reload (6.5 follow-up), so the ends are not trimmed.
     await page.reload();
-    await expect(page.getByLabel('What do you sell or offer?')).toHaveValue('Small-batch beans.\n\n  Sold online.');
+    await expect(page.getByLabel('What do you sell or offer?')).toHaveValue(typed);
 
     // Another tab (no sessionStorage) picks the draft up from the account.
     const other = await context.newPage();
@@ -175,4 +175,30 @@ test('@brief @ui a refused submit explains the API code and keeps every answer',
     await expect(page.locator('dd', { hasText: 'Northvale Coffee' })).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Practical context', level: 2 })).toBeVisible();
+});
+
+// 6.5 follow-up (critic notes 1 and 2).
+test('@brief @ui an older tab copy never overwrites a newer account draft, and nothing is sent without an edit', async ({ page }) => {
+    const state = await account(page, { ...FULL, brandName: 'Account Newer' });
+    await page.addInitScript(([key, value]) => sessionStorage.setItem(key!, value!), [`logo-fountain:brief-draft:${ID}:v0`, JSON.stringify({ ...FULL, brandName: 'Tab Older' })]);
+    await open(page);
+    await expect(page.getByLabel('Brand name')).toHaveValue('Account Newer');
+    await page.waitForTimeout(1_500);
+    expect(state.puts).toHaveLength(0);
+});
+
+test('@brief @ui leaving the page inside the 800 ms still saves the last edit, once', async ({ page }) => {
+    // A keepalive request outlives the page, so the route may never answer it: count what the page sent.
+    const sent: string[] = [];
+    page.on('request', (r) => {
+        if (r.method() === 'PUT' && r.url().includes('/brief/draft')) sent.push(r.postData() ?? '');
+    });
+    await account(page);
+    await open(page);
+    await page.getByLabel('Brand name').pressSequentially('Quick');
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide'))); // what leaving fires; the unmount path shares the flush
+    await expect.poll(() => sent.length, { timeout: 500 }).toBeGreaterThanOrEqual(1); // before the 800 ms timer could fire
+    await page.waitForTimeout(1_200);
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]!).answers.brandName).toBe('Quick');
 });

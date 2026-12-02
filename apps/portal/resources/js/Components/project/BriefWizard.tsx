@@ -87,6 +87,11 @@ export function BriefWizard({ projectId }: { projectId: string }) {
     const headingRef = useRef<HTMLHeadingElement>(null);
     const formRef = useRef<HTMLFormElement>(null);
     const firstRender = useRef(true);
+    // True once this page load has an edit (or a retry): only then is the tab's copy newer than the account's, and only
+    // then is there anything to autosave.
+    const edited = useRef(false);
+    // The change waiting out its 800 ms; flushed if the page is left first.
+    const pending = useRef<{ answers: BriefAnswers; snapshot: string } | null>(null);
 
     const section = BRIEF_SECTIONS[step] ?? null;
     const snapshot = JSON.stringify(form);
@@ -132,7 +137,8 @@ export function BriefWizard({ projectId }: { projectId: string }) {
                 const saved = payload?.draft?.answers;
                 if (saved) {
                     // Anything typed in this tab before the fetch landed wins: it is newer.
-                    setForm((current) => (hasBriefAnswerChanges(current, EMPTY_BRIEF_ANSWERS) ? current : mergeWithBriefDefaults(saved)));
+                    // The account draft wins over an older tab copy; only edits made on this page load are newer.
+                    setForm((current) => (edited.current ? current : mergeWithBriefDefaults(saved)));
                     setSaveRecord({
                         snapshot: JSON.stringify(mergeWithBriefDefaults(saved)),
                         phase: 'saved',
@@ -154,11 +160,14 @@ export function BriefWizard({ projectId }: { projectId: string }) {
     // Autosave: 800 ms after the last change, to this tab and then to the account. PUTs are queued so an older one
     // can't land after a newer one.
     useEffect(() => {
-        if (submitted || !draftLoaded) return;
+        if (submitted || !draftLoaded || !edited.current) return;
         let cancelled = false;
         const current = snapshot;
         const answers = form;
+        pending.current = { answers, snapshot: current };
         const timer = window.setTimeout(() => {
+            if (pending.current?.snapshot !== current) return; // already flushed by leaving the page
+            pending.current = null;
             let local = false;
             try {
                 window.sessionStorage.setItem(storageKey, current);
@@ -208,6 +217,34 @@ export function BriefWizard({ projectId }: { projectId: string }) {
         };
     }, [draftLoaded, form, snapshot, projectId, storageKey, submitted, saveRetry]);
 
+    // Leaving the page (in-app navigation unmounts; a reload or link out fires pagehide) saves what the timer had not yet.
+    const submittedRef = useRef(false);
+    submittedRef.current = submitted;
+    useEffect(() => {
+        const flush = () => {
+            const waiting = pending.current;
+            pending.current = null; // once: unmount after pagehide must not send it again
+            if (!waiting || submittedRef.current) return;
+            try {
+                window.sessionStorage.setItem(storageKey, waiting.snapshot);
+            } catch {
+                /* Report only proven retention. */
+            }
+            void fetch(`/api/projects/${projectId}/brief/draft`, {
+                method: 'PUT',
+                headers: JSON_HEADERS,
+                credentials: 'same-origin',
+                keepalive: true,
+                body: JSON.stringify({ answers: waiting.answers }),
+            }).catch(() => undefined);
+        };
+        window.addEventListener('pagehide', flush);
+        return () => {
+            window.removeEventListener('pagehide', flush);
+            flush();
+        };
+    }, [projectId, storageKey]);
+
     // Leaving with answers on screen asks first (brief-form.tsx beforeunload).
     useEffect(() => {
         if (!unsaved || submitting) return;
@@ -245,6 +282,7 @@ export function BriefWizard({ projectId }: { projectId: string }) {
 
     function change(key: BriefFieldKey, value: string) {
         setSummary(null);
+        edited.current = true;
         setForm((current) => ({ ...current, [key]: value }));
     }
 
@@ -380,7 +418,10 @@ export function BriefWizard({ projectId }: { projectId: string }) {
                 </span>
                 {saveRecord?.snapshot === snapshot && saveRecord.phase === 'failed' ? (
                     <span>
-                        <Button size="sm" variant="ghost" onClick={() => setSaveRetry((n) => n + 1)}>
+                        <Button size="sm" variant="ghost" onClick={() => {
+                                edited.current = true;
+                                setSaveRetry((n) => n + 1);
+                            }}>
                             Retry save
                         </Button>
                     </span>

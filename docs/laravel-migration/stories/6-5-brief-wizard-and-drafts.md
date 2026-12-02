@@ -58,3 +58,12 @@ Built: `/project/{id}/brief` shows the wizard while no brief is submitted (`Page
 Deviation (same as Next): the tab copy is parsed by `normalizeBriefAnswers`, which trims each answer, so after a reload leading/trailing spaces are gone; inner spaces and line breaks are kept. The account draft keeps everything as sent.
 
 Tests: `tests/js/brief.test.ts` (unit); `tests/browser/project-brief-wizard.spec.ts` (`@brief @ui`: gating, 800 ms debounce timing, account + tab save, reload and fresh-tab restore, refused save + retry, choices/review/one submit, refused submit keeps answers); `project-brief.spec.ts` updated for the wizard; `ProjectBriefPageTest.php` adds the member round-trip and a 404 IDOR check (another client's member cannot read, overwrite, submit or open). Parity: Laravel `BriefPages` and `thread.systemMessages` implemented in `tests/parity/pages/laravel/areas-0-8b.ts` (typechecked; J3 not run).
+
+## Not run
+The real-stack spec (the wizard against the real Laravel draft API, not `page.route` stubs) was NOT run for this half; the browser specs stub the draft and submit APIs.
+
+## Follow-up record (critic notes 1, 2, 5)
+- Note 1 (fixed): the account draft now wins over the tab's sessionStorage copy on load unless this page load has an edit; autosave sends nothing without an edit (`edited` ref in `BriefWizard.tsx`). The API returns `updatedAt` but the tab copy has no timestamp, so no compare. Behaviour change: a reload now shows the account's untrimmed text. Specs: "an older tab copy never overwrites…"; "a reload restores…" updated.
+- Note 2 (fixed): `pagehide` and unmount flush a pending change once (keepalive PUT, tab copy written); the timer skips an already-flushed change. Spec: "leaving the page inside the 800 ms…" dispatches `pagehide` (real navigation can't be observed from the page). Unmount path shares the same flush, not separately driven.
+- Note 5 (reported, not fixed): `ProjectBriefController::saveDraft` reads `$project->status` unlocked, then `updateOrCreate`. `SubmitBrief` locks the project row (`lockForUpdate`) and deletes the draft in its transaction, so a PUT that passed the status check before the submit committed can recreate a draft row for a BRIEF_SUBMITTED project (orphan; `draft()` would still return it). Fix would be a transaction with `lockForUpdate` on the project row and a status re-check in `saveDraft`; not done because a test needs two concurrent connections.
+- Notes 3 and 4 left as in Next.
