@@ -132,11 +132,17 @@ test.describe('Dialog and Confirm @visual', () => {
     test('a dialog traps focus, Esc closes it, and focus returns to the trigger @visual', async ({ page }) => {
         await openCatalogue(page);
         const trigger = page.getByRole('button', { name: 'Open dialog' });
+        // The trigger says it opens a dialog, and whether it's open (what Radix's Trigger added).
+        await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await expect(trigger).not.toHaveAttribute('aria-controls');
         await trigger.focus();
         await page.keyboard.press('Enter');
         const dialog = page.getByRole('dialog', { name: 'Download your files' });
         await expect(dialog).toBeVisible();
         await expect(dialog).toHaveAccessibleDescription('Your final files are ready.');
+        await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        await expect(trigger).toHaveAttribute('aria-controls', (await dialog.getAttribute('id')) ?? 'missing id');
 
         for (let i = 0; i < 6; i++) {
             await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
@@ -152,6 +158,32 @@ test.describe('Dialog and Confirm @visual', () => {
         await dialog.getByRole('button', { name: 'Close' }).click();
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    test('a click on the backdrop closes it and focus returns to the trigger @visual', async ({ page }) => {
+        await openCatalogue(page);
+        const trigger = page.getByRole('button', { name: 'Open dialog' });
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Download your files' });
+        await expect(dialog).toBeVisible();
+        await page.mouse.click(5, 5);
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+    });
+
+    test('if the trigger has gone when it closes (e.g. Approve after approving), focus goes to <main>, not <body> @visual', async ({ page }) => {
+        await openCatalogue(page);
+        const trigger = page.getByRole('button', { name: 'Open dialog' });
+        await trigger.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Download your files' });
+        await expect(dialog).toBeVisible();
+        await trigger.evaluate((el) => el.remove());
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(page.locator('main')).toBeFocused();
     });
 
     test('while submitting, Esc, outside clicks and Close do not close it; then it closes and restores focus @visual', async ({ page }) => {

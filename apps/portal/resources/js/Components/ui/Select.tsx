@@ -1,5 +1,4 @@
 import { ListBox, Select as HeroSelect } from '@heroui/react';
-import type { Key } from 'react-aria-components';
 
 import { useFieldControl } from '@/Components/ui/Field';
 
@@ -8,6 +7,9 @@ import { useFieldControl } from '@/Components/ui/Field';
  * Inside a <Field>: the trigger takes the Field's id, so the label names it. Read-only shows the
  * value, stays focusable, and never opens or changes.
  */
+/** React Aria's selection key (string | number); declared here, as react-aria-components is only a HeroUI dependency. */
+type Key = string | number;
+
 export type SelectOption = { value: string; label: string; disabled?: boolean };
 
 type Props = {
