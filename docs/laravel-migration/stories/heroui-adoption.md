@@ -1,0 +1,52 @@
+# Story: HeroUI adoption (Button, Input, Select, Dialog)
+
+Status: review · Branch `workbench/heroui-adopt` (from trial head 01150a5)
+
+## Story
+
+The owner-approved HeroUI trial replaced the inner primitives of four portal components in
+`apps/portal/resources/js/Components/ui/`: Button, Input, Select, Dialog. This story closes the trial's gaps.
+It keeps every prop and AGENTS.md rule and changes no other component or page.
+
+## What changed
+
+- **Button** (`Button.tsx`). React Aria's `filterDOMProps` drops `aria-busy` and `aria-disabled`, and `isPending` renames the button, so the loading label was lost. The native `<button>` is now rendered through HeroUI/React Aria `render` with `aria-busy="true"` (loading) and `aria-disabled="true"` (loading or disabled) added back. The button stays focusable and `disabledReason` stays linked by `aria-describedby`. `onClick` still goes through React Aria press handling, so Enter and Space work.
+- **Select** (`Select.tsx`). React Aria renders the trigger as a button named by its current value. The trigger is now `role="combobox"`, keeps `aria-expanded`/`aria-controls`, and is named by the Field's `<label for>` (React Aria's value `aria-labelledby` is dropped). Field's `aria-describedby`, `aria-invalid` and `aria-readonly` are added back on the native element. This is the select-only combobox pattern the old Radix trigger had.
+- **Dialog** (`Dialog.tsx`). The description `<p>` gets an id and the dialog's `aria-describedby` points at it. `aria-busy` is set on the dialog section while busy. Focus returns to the trigger on Esc, on Close, and after a busy close.
+- **Focus** (`resources/css/app.css`, after the base layer). HeroUI's components layer sets `outline: none` and draws a box-shadow ring. An unlayered rule on `[data-rac]`/`[data-slot]` removes that ring and restores the §13 2 px accent outline with a 2 px offset.
+
+## Specs
+
+`tests/browser/ui-catalogue.spec.ts`:
+
+- The overlay axe test no longer skips `aria-hidden-focus` for the select. That skip was a Radix workaround, and the HeroUI select passes without it.
+- New test: "Button, Input, Select and Dialog each have no serious axe violations" (light and dark × desktop and phone projects). Axe runs scoped to `#buttons`, `#text`, `#selects`, the open listbox, the open dialog, and the busy dialog.
+- The focus-trap test now also closes with the Close button and checks focus returns to the trigger.
+
+The other previously failing specs already used role, label and accessible name. They failed on real component gaps (above), not on Radix DOM, so their assertions are unchanged.
+
+## Baselines re-shot (`--update-snapshots`, pinned image)
+
+The change is the HeroUI listbox and the accent outline replacing HeroUI's ring:
+
+- `ui-catalogue.spec.ts/select-{light,dark}-{desktop,phone}.png`
+- `ui-media.spec.ts/property-editing-{light,dark}-{desktop,phone}.png`
+
+No other baseline changed.
+
+## Deviations
+
+- The Select trigger's accessible name is its label, not its value; the value is its content. React Aria's default is the reverse. We kept the Radix-era contract the specs assert.
+- `Dialog.tsx` still uses the Radix Trigger for opening with HeroUI's Modal (as in the trial). ADR-022 still names Radix Dialog. It is accepted, so it is not edited here; a superseding ADR is the owner's call.
+
+## Test evidence
+
+- `bin/ui-test`: 246 pass, 0 fail.
+- `bin/browser-test` (full, own stack, port 18087): 506 passed, 0 failed, 18 skipped (an earlier full run had 8 baseline failures, since re-shot, and 3 phone axe timeouts under load).
+- Axe timeouts: on this shared machine (load average 320–540), the phone runs of the long multi-state axe tests (`ui-shells` L7a, `ui-media` L7a) hit the 30 s test timeout at times. With one worker they pass: `ui-shells` phone L7a 6/6 with `--repeat-each=3`, 8–15 s each. Axe itself takes 0.4–2 s per page.
+
+## Not run
+
+- `bin/test` (no PHP touched).
+- Visual review of the re-shot baselines (not opened by the builder).
+- Screen-reader testing.
