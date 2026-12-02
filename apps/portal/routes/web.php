@@ -3,6 +3,7 @@
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\AccountController;
 use App\Http\Controllers\Pages\DashboardController;
+use App\Http\Controllers\Pages\ProjectBriefPageController;
 use App\Http\Controllers\Pages\ProjectConceptsController;
 use App\Http\Controllers\Pages\ProjectFilesController;
 use App\Http\Controllers\Pages\ProjectMessagesController;
@@ -46,6 +47,7 @@ Route::get('/project/{id}', [ProjectOverviewController::class, 'show'])->middlew
 Route::get('/project/{id}/concepts', [ProjectConceptsController::class, 'gallery'])->middleware('auth.verified')->name('project.concepts');
 Route::get('/project/{id}/concept/{conceptId}', [ProjectConceptsController::class, 'show'])->middleware('auth.verified')->name('project.concept');
 Route::get('/project/{id}/messages', [ProjectMessagesController::class, 'show'])->middleware('auth.verified')->name('project.messages');
+Route::get('/project/{id}/brief', [ProjectBriefPageController::class, 'show'])->middleware('auth.verified')->name('project.brief');
 Route::get('/project/{id}/files', [ProjectFilesController::class, 'show'])->middleware('auth.verified')->name('project.files');
 Route::get('/account', [AccountController::class, 'account'])->middleware('auth.verified')->name('account');
 Route::get('/invoices', [AccountController::class, 'invoices'])->middleware('auth.verified')->name('account.invoices');
@@ -130,6 +132,8 @@ if (app()->environment(['local', 'testing'])) {
     // Story 1.9: the customer and admin shells with sample props. `?section=` picks the page, so the
     // section tabs are real links between URLs (unknown values fall back to a page outside a project).
     // Story 6.10: the Messages page with fixture props (the spec stubs /api/projects/{id}/messages and read-state). `?new=1` shows the Messages tab dot.
+    // Story 6.6: the read-only Brief page with fixture props. `?brief=0` shows the not-yet-submitted state.
+    Route::get('/dev/project-brief', fn (Request $request) => Inertia::render('Project/Brief', ['projectId' => '00000000-0000-4000-8000-000000000001', 'snapshot' => ['hasNewConcepts' => false, 'hasNewMessages' => false, 'hasBriefDraft' => false, 'latestBrief' => $request->string('brief', '1')->toString() === '0' ? null : ['version' => 1, 'createdAt' => '2026-11-02T09:30:00.000Z', 'answers' => ['brandName' => 'Northvale Coffee', 'tagline' => '', 'industry' => 'Coffee roastery', 'offerSummary' => "Small-batch beans.\nSold online.", 'audiencePrimary' => 'Home brewers', 'audienceSecondary' => '', 'businessGoals' => 'Look premium', 'brandPersonality' => 'Warm, direct', 'styleDirection' => 'Minimal', 'colorPreferences' => '', 'mustInclude' => '', 'avoidanceNotes' => '', 'usageContexts' => 'Bags and web', 'deliverablesContext' => '', 'competitors' => '', 'additionalNotes' => '']]], 'user' => ['id' => 'u1', 'name' => 'Sam Rivera', 'email' => 'sam@example.com']]))->name('dev.project-brief');
     // Story 6.11: the Files page with fixture props (the spec stubs /api/projects/{id}/finals and /invoices). `?final=0` shows the empty state.
     Route::get('/dev/project-files', fn (Request $request) => Inertia::render('Project/Files', ['projectId' => '00000000-0000-4000-8000-000000000001', 'snapshot' => ['hasNewConcepts' => false, 'hasNewMessages' => false, 'latestBrief' => ['answers' => ['brandName' => 'Northvale Coffee']]], 'finalFiles' => $request->string('final', '1')->toString() === '0' ? null : ['createdAt' => '2026-11-20T10:00:00.000Z'], 'user' => ['id' => 'u1', 'name' => 'Sam Rivera', 'email' => 'sam@example.com']]))->name('dev.project-files');
     // Story 6.12: the Account and Invoices pages with fixture props (the spec stubs /api/profile, /api/invoices and /api/auth/password). `?admin=1` hides the Invoices link.
