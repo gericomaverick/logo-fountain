@@ -187,6 +187,19 @@ test('@brief @ui an older tab copy never overwrites a newer account draft, and n
     expect(state.puts).toHaveLength(0);
 });
 
+test('@brief @ui an unsaved tab copy beats an older account draft after a failed save, and is saved on reload', async ({ page }) => {
+    await account(page, { ...FULL, brandName: 'Account Older' }, 500, { code: 'X' });
+    await open(page);
+    await page.getByLabel('Brand name').fill('Tab Newer');
+    await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible({ timeout: 5_000 });
+    await page.unroute(DRAFT);
+    const state = await account(page, { ...FULL, brandName: 'Account Older' });
+    await page.reload();
+    await expect(page.getByLabel('Brand name')).toHaveValue('Tab Newer');
+    await expect.poll(() => state.puts.length, { timeout: 5_000 }).toBe(1);
+    expect(state.puts[0]!.answers.brandName).toBe('Tab Newer');
+});
+
 test('@brief @ui leaving the page inside the 800 ms still saves the last edit, once', async ({ page }) => {
     // A keepalive request outlives the page, so the route may never answer it: count what the page sent.
     const sent: string[] = [];

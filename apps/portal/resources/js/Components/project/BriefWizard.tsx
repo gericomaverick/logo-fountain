@@ -53,6 +53,29 @@ const JSON_HEADERS = {
     Accept: 'application/json',
 };
 
+// The tab copy carries an "unsaved" mark (own key) from before the PUT until the PUT succeeds.
+const unsavedKey = (storageKey: string) => `${storageKey}:unsaved`;
+function markUnsaved(storageKey: string, on: boolean) {
+    try {
+        if (on) window.sessionStorage.setItem(unsavedKey(storageKey), '1');
+        else window.sessionStorage.removeItem(unsavedKey(storageKey));
+    } catch {
+        /* Storage may be blocked. */
+    }
+}
+function hasUnsavedTabCopy(storageKey: string): boolean {
+    try {
+        return (
+            window.sessionStorage.getItem(unsavedKey(storageKey)) === '1' &&
+            parseBriefDraft(window.sessionStorage.getItem(storageKey)) !== null
+        );
+    } catch {
+        return false;
+    }
+}
+// keepalive requests are capped (~64KB) by browsers: above this, a normal fetch is used.
+const KEEPALIVE_MAX_BYTES = 60000;
+
 function initialAnswers(storageKey: string): BriefAnswers {
     try {
         const draft = parseBriefDraft(window.sessionStorage.getItem(storageKey));
@@ -135,7 +158,10 @@ export function BriefWizard({ projectId }: { projectId: string }) {
                     return;
                 }
                 const saved = payload?.draft?.answers;
-                if (saved) {
+                if (saved && hasUnsavedTabCopy(storageKey)) {
+                    // An unsaved tab copy is newer than the account draft: keep it, and save it now.
+                    edited.current = true;
+                } else if (saved) {
                     // Anything typed in this tab before the fetch landed wins: it is newer.
                     // The account draft wins over an older tab copy; only edits made on this page load are newer.
                     setForm((current) => (edited.current ? current : mergeWithBriefDefaults(saved)));
@@ -155,7 +181,7 @@ export function BriefWizard({ projectId }: { projectId: string }) {
         return () => {
             cancelled = true;
         };
-    }, [projectId]);
+    }, [projectId, storageKey]);
 
     // Autosave: 800 ms after the last change, to this tab and then to the account. PUTs are queued so an older one
     // can't land after a newer one.
@@ -175,6 +201,7 @@ export function BriefWizard({ projectId }: { projectId: string }) {
             } catch {
                 /* Report only proven retention. */
             }
+            if (local) markUnsaved(storageKey, true);
             setSaveRecord({ snapshot: current, phase: 'saving', local });
             saveQueue.current = saveQueue.current.then(async () => {
                 if (cancelled) return;
@@ -192,6 +219,7 @@ export function BriefWizard({ projectId }: { projectId: string }) {
                         if (!cancelled) setSaveError(isLastingSaveError(payload) ? briefError(payload, '') : null);
                         throw new Error('draft');
                     }
+                    if (pending.current === null || pending.current.snapshot === current) markUnsaved(storageKey, false);
                     if (!cancelled) {
                         setSaveError(null);
                         setSaveRecord({
@@ -227,16 +255,22 @@ export function BriefWizard({ projectId }: { projectId: string }) {
             if (!waiting || submittedRef.current) return;
             try {
                 window.sessionStorage.setItem(storageKey, waiting.snapshot);
+                markUnsaved(storageKey, true);
             } catch {
                 /* Report only proven retention. */
             }
+            const body = JSON.stringify({ answers: waiting.answers });
             void fetch(`/api/projects/${projectId}/brief/draft`, {
                 method: 'PUT',
                 headers: JSON_HEADERS,
                 credentials: 'same-origin',
-                keepalive: true,
-                body: JSON.stringify({ answers: waiting.answers }),
-            }).catch(() => undefined);
+                ...(body.length <= KEEPALIVE_MAX_BYTES ? { keepalive: true } : {}),
+                body,
+            })
+                .then((res) => {
+                    if (res.ok) markUnsaved(storageKey, false);
+                })
+                .catch(() => undefined);
         };
         window.addEventListener('pagehide', flush);
         return () => {
@@ -350,6 +384,7 @@ export function BriefWizard({ projectId }: { projectId: string }) {
             setSaveRecord(null);
             try {
                 window.sessionStorage.removeItem(storageKey);
+                window.sessionStorage.removeItem(unsavedKey(storageKey));
             } catch {
                 /* Submission already succeeded. */
             }
