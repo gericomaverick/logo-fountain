@@ -67,11 +67,21 @@ it('shows the empty list for a user with no projects', function () {
     $this->get('/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dashboard')->has('projects', 0));
 });
 
-// Next sends an admin from /dashboard to /admin; that page is Epic 7, so until then the admin sees the (empty) list.
-it('keeps an admin on the list until the admin workspace exists', function () {
+// Next sends an admin from /dashboard to /admin (ux-design.md:124).
+it('sends an admin to the Queue', function () {
     dbSignIn(Profile::factory()->admin()->create()->user);
 
-    $this->get('/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Dashboard')->has('projects', 0));
+    $this->get('/dashboard')->assertRedirect('/admin');
+});
+
+it('renders the admin Queue page for an admin', function () {
+    dbSignIn(Profile::factory()->admin()->create()->user);
+    $this->get('/admin')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Admin/Queue')->has('user.email'));
+});
+
+it('refuses a customer the admin Queue page', function () {
+    dbSignIn(Profile::factory()->create()->user);
+    $this->get('/admin')->assertForbidden();
 });
 
 it('lists only the projects of the user\'s own clients', function () {

@@ -22,8 +22,10 @@ final class DashboardController extends Controller
     {
         $user = $request->attributes->get(EnforceSessionCap::USER);
         abort_unless($user instanceof User, 404);
-        // An admin stays on the list (membership-based, so usually empty) until Epic 7 builds /admin: redirecting there
-        // now would strand admin sign-in on a 404. Next's /dashboard → /admin lands with that epic.
+        // Admins go to the Queue (Next's /dashboard → /admin; ux-design.md:124).
+        if ($user->isAdmin()) {
+            return redirect('/admin');
+        }
         $projects = Project::query()
             ->whereIn('client_id', fn ($q) => $q->select('client_id')->from('client_memberships')->where('user_id', $user->id))
             ->orderByDesc('created_at')->orderBy('id')->get();

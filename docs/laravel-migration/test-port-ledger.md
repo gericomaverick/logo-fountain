@@ -68,7 +68,7 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 60 | `src/components/header-nav.test.ts` | 4 | A-02,C-19 | Keep TS (UI) | | Not started |
 | 61 | `src/lib/__tests__/safe-performance-measure.test.ts` | 3 | C-19 | Keep TS (UI) | | Not started |
 | 62 | `src/lib/admin-audit.test.ts` | 3 | D-16 | Keep TS (UI) | | Not started |
-| 63 | `src/lib/admin-dashboard.test.ts` | 4 | D-01 | Keep TS (UI) + Pest for controller sort | API half: AdminQueueApiTest | Partly resolved (7.1 API half); UI sort/badge TS tests open for the UI half |
+| 63 | `src/lib/admin-dashboard.test.ts` | 4 | D-01 | Keep TS (UI) + Pest for controller sort | API half: AdminQueueApiTest | Resolved, story 7.1 (sort: AdminQueueApiTest; filter/chips: tests/js/admin-queue.test.ts + tests/browser/admin-queue.spec.ts) |
 | 64 | `src/lib/admin-final-publication.test.ts` | 6 | D-11,D-12 | Keep TS (UI) | | Not started |
 | 65 | `src/lib/admin-override-inputs.test.ts` | 2 | D-14 | Keep TS (UI) | | Not started |
 | 66 | `src/lib/auth.postgres.integration.test.ts` | 12 | A-01…A-11 | L3 Pest real-PG (1:1) | `tests/Concurrency/AdminFlagTriggerTest.php`, `RuntimeRoleTest.php` (last test, runtime half: can't promote, can't read bootstrap state); `CredentialRaceTest.php`, `AuthProofsTest.php` (story 4.2: cases 4, 5, 6) | **Partly ported** (story 2.1; 4.2 cases 4-6 (rollback seam in 4.6); 4.3 case 11 (login: `LoginTest`); 4.5 case 3 (`MagicLinkSingleUseTest`); 4.6 case 7 (`ResetRollbackTest`); the bootstrap-CLI half → 4.9a, the rest with the auth stories) |

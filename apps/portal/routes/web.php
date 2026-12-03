@@ -2,6 +2,7 @@
 
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\AccountController;
+use App\Http\Controllers\Pages\AdminQueuePageController;
 use App\Http\Controllers\Pages\DashboardController;
 use App\Http\Controllers\Pages\ProjectBriefPageController;
 use App\Http\Controllers\Pages\ProjectConceptsController;
@@ -49,6 +50,7 @@ Route::get('/project/{id}/concept/{conceptId}', [ProjectConceptsController::clas
 Route::get('/project/{id}/messages', [ProjectMessagesController::class, 'show'])->middleware('auth.verified')->name('project.messages');
 Route::get('/project/{id}/brief', [ProjectBriefPageController::class, 'show'])->middleware('auth.verified')->name('project.brief');
 Route::get('/project/{id}/files', [ProjectFilesController::class, 'show'])->middleware('auth.verified')->name('project.files');
+Route::get('/admin', AdminQueuePageController::class)->middleware('admin')->name('admin.queue');
 Route::get('/account', [AccountController::class, 'account'])->middleware('auth.verified')->name('account');
 Route::get('/invoices', [AccountController::class, 'invoices'])->middleware('auth.verified')->name('account.invoices');
 
@@ -77,6 +79,8 @@ if (app()->environment(['local', 'testing'])) {
     Route::get('/dev/ui/media', fn () => Inertia::render('Dev/UiMedia'))->name('dev.ui.media');
 
     // Story 6.1: the project list with fixture rows (`?n=` projects, default 3, up to 5), for tests/browser/project-list.spec.ts.
+    // Story 7.1 UI: the admin Queue with a sample user; the spec stubs /api/admin/projects.
+    Route::get('/dev/admin', fn () => Inertia::render('Admin/Queue', ['user' => ['name' => 'Ada Admin', 'email' => 'ada@example.com']]))->name('dev.admin');
     Route::get('/dev/dashboard', function (Request $request) {
         $rows = [
             ['id' => '00000000-0000-4000-8000-000000000001', 'status' => 'CONCEPTS_READY', 'packageCode' => 'professional', 'name' => 'Northvale Coffee', 'hasNewConcepts' => true, 'hasNewMessages' => false],

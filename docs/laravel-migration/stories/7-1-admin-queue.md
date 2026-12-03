@@ -1,6 +1,6 @@
 # Story 7.1: Admin queue (D-01, FR35)
 
-Status: in-progress. **API half done; UI half open.**
+Status: done (API and UI halves). Parity J12 not run (see UI half).
 
 ## API half (done)
 - `GET /api/admin/projects` (`routes/admin.php`, middleware `web` + `admin`): 401 `UNAUTHORIZED`, 403 `FORBIDDEN` (`nextStep: Use an admin account.`).
@@ -18,5 +18,11 @@ Status: in-progress. **API half done; UI half open.**
 - **Concept activity (critic round 1, fixed):** a concept's activity is `max(created_at, updated_at)` as in Next's `computeLatestConceptActivityAt` (`lib/concept-activity.ts`, used at `app/admin/page.tsx:152-168`), then max with the latest comment. It drives `hasNewConcepts`, the +20 score, the concepts chip and `latestActivityAt`.
 - **Precision boundary:** Laravel columns are microsecond/millisecond (`concept_comments.created_at` is `timestamp(3)`), Next/Prisma compares JS millisecond Dates. A read-state within the same millisecond but different microsecond could compare differently; `latestActivityAt` is emitted at millisecond (`...Z`) like other dates.
 
-## UI half (open)
-Queue screen, and the Laravel parity page object `admin.queue()` (`tests/parity/pages/laravel/admin.ts`, still a stub).
+## UI half (done, 2026-12-03)
+- `/admin` (`routes/web.php`, `admin` middleware, `Pages/AdminQueuePageController`) renders `Admin/Queue.tsx`, which loads `GET /api/admin/projects?view=queue` client-side. Sections Needs action / In progress / Done, text reason chips (`N pending feedback`, `New message`, `New concepts`, `Stuck order` + reason), unread-messages line, client-side search (title, client, email, package) and status filter, skeleton / empty / error (Try again) states, Refresh. Primary action "Open the top item" = first row needing action (API href). Pure logic in `resources/js/lib/admin-queue.ts`.
+- No polling: Next's admin dashboard is a server page and doesn't poll (ui-pages.md:36); Refresh re-reads.
+- `/dashboard` redirects admins to `/admin` (ux-design.md:124); `DashboardPageTest` updated. A non-admin gets the API's 403 JSON from the `admin` middleware, not a styled page (same as every `admin` route; styled 403 page not built).
+- `/dev/admin` (local/testing only) renders the page signed-out for the spec, which stubs the API.
+- Parity `admin.queue()` wired in `tests/parity/pages/laravel/admin.ts` (regions by heading, `li[data-project]`, `data-chip`). **J12 not run** (needs the parity stack and its Next side; its later steps use `openProject`, a 7.2 stub), so the page object is unverified against the real stack.
+- Tests: `tests/js/admin-queue.test.ts` (5), `tests/browser/admin-queue.spec.ts` (7 titles x desktop+phone = 14 pass, incl. axe), Pest `DashboardPageTest` (+3). Full `bin/test` 2281 passed; `bin/ui-test` clean.
+- Gap: no visual check made (no screenshots taken); filter uses the existing `Select`.
