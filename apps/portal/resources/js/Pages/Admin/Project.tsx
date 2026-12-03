@@ -78,7 +78,7 @@ export default function Project({ projectId, snapshot: initial, user }: Props) {
             <Head title={title} />
             <div className="flex flex-col gap-2">
                 <h1 className="text-2xl font-semibold text-fg">{title}</h1>
-                <p className="text-sm text-fg-2" data-overview-status>
+                <p className="text-sm text-fg-2" data-overview-status data-status={snap.status}>
                     {statusLabel(overviewState(snap))}
                     {snap.primaryCta ? <span className="text-fg-3"> · Next: {snap.primaryCta}</span> : null}
                 </p>

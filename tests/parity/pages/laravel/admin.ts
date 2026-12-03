@@ -1,7 +1,8 @@
 // Laravel admin page objects: typed stubs until the Epic 7 screens exist. Each throws naming the story that
 // builds the screen (epics.md Epic 7). Accessible locators first; data-testid is allowed here (pages/README.md).
 import type { Page } from "@playwright/test";
-import type { AdminPages, AdminQueueRow, AdminQueueSection } from "../admin";
+import type { AdminAllowance, AdminPages, AdminQueueRow, AdminQueueSection } from "../admin";
+import type { ProjectStatus } from "../index";
 
 const SECTIONS: Record<string, AdminQueueSection> = { "Needs action": "needs-action", "In progress": "in-progress", Done: "done" };
 
@@ -35,8 +36,28 @@ export function createAdmin(page: Page): AdminPages {
       }
       return rows;
     },
-    openProject: todo("openProject", "7.2"),
-    projectStatus: todo("projectStatus", "7.2"),
+    // Story 7.2: the workspace overview is /admin/projects/{id}. Only Overview exists so far; "files" is the overview in Next too.
+    // "messages" / "concepts": Next's admin Messages and Concepts pages POST read-state for that area on load
+    // (apps/web/src/app/admin/projects/[id]/messages/page.tsx:59). Until stories 7.10 / 7.5a build those screens, opening
+    // them makes the same call from the signed-in page, so the queue's unread reason clears as it does on Next.
+    async openProject(id, section = "overview") {
+      if (section === "brief" || section === "audit") todo(`openProject(${section})`, section === "brief" ? "7.4" : "7.10")();
+      await page.goto(`/admin/projects/${id}`);
+      await page.getByRole("heading", { level: 1 }).waitFor();
+      if (section === "messages" || section === "concepts") {
+        const status = await page.evaluate(async ({ id, area }) => {
+          const res = await fetch(`/api/projects/${id}/read-state`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, credentials: "same-origin", body: JSON.stringify({ area }) });
+          return res.status;
+        }, { id, area: section });
+        if (status !== 200) throw new Error(`read-state ${section} for ${id}: HTTP ${status}`);
+      }
+    },
+    // The overview's status line carries the raw state (data-status); its text is the overview label.
+    async projectStatus() {
+      const status = await page.locator("[data-overview-status]").getAttribute("data-status");
+      if (!status) throw new Error(`no admin project overview is open (at ${page.url()})`);
+      return status as ProjectStatus;
+    },
     changeStatus: todo("changeStatus", "7.3"),
     uploadConcept: todo("uploadConcept", "7.5a"),
     concepts: todo("concepts", "7.5a"),
@@ -44,7 +65,20 @@ export function createAdmin(page: Page): AdminPages {
     uploadFinals: todo("uploadFinals", "7.8a"),
     downloadFinals: todo("downloadFinals", "7.8b"),
     retryFinalNotification: todo("retryFinalNotification", "7.8b"),
-    allowances: todo("allowances", "7.2"),
+    // The properties column's AllowanceMeters: the bar's accessible legend is "L of N <noun> left · U used · R in progress",
+    // or "Unlimited <noun> · U used[ · R in progress]".
+    async allowances() {
+      const read = async (label: "Concepts" | "Revisions"): Promise<AdminAllowance> => {
+        const group = page.getByRole("complementary", { name: "Project properties" }).getByRole("group", { name: label, exact: true });
+        // No bar when unlimited or the limit is 0: then the group's own text ("Unlimited", "N used", "N in progress").
+        const img = group.getByRole("img");
+        const legend = (await img.count()) ? ((await img.first().getAttribute("aria-label")) ?? "") : (await group.innerText()).replace(/\s+/g, " ");
+        const num = (re: RegExp) => Number(legend.match(re)?.[1] ?? 0);
+        const unlimited = (await group.getAttribute("data-unlimited")) !== null;
+        return { limit: unlimited ? null : num(/of (\d+) /), used: num(/(\d+) used/), reserved: num(/(\d+) in progress/) };
+      };
+      return { concepts: await read("Concepts"), revisions: await read("Revisions") };
+    },
     overrideEntitlements: todo("overrideEntitlements", "7.9"),
     resetProject: todo("resetProject", "7.9"),
     auditLog: todo("auditLog", "7.10"),
