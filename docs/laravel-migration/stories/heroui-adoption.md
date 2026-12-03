@@ -75,3 +75,10 @@ Round 1 (HeroUI 3.2.8):
 - No baselines were re-shot.
 - Flake fix (phone dark type-to-confirm contrast): `settleAnimations` in `ui-catalogue.spec.ts` waits two frames before waiting for animations to end, and the "every overlay" axe test sets `reducedMotion: 'reduce'`. No assertion weakened. It did not recur in the 148-test run, which does not prove it is gone.
 - ADR-030 records the decision (supersedes ADR-022's Radix Dialog part).
+
+### Re-run of the 5 failures (2026-12-03, disk freed)
+
+- `bin/browser-test ui-media ui-catalogue --workers=1` on a fresh stack (port 18087): **150 of 150 pass**, including `ui-media.spec.ts:115` (all four) and `ui-catalogue.spec.ts:68` (dark desktop).
+- Cause: not a HeroUI break and no moved baseline. The 5 failed only in the parallel full run (the phone dark `ui-media` one timed out at 30 s inside `AxeBuilder.analyze`), which points to load on the shared machine. The cause was inferred from the pass at one worker; the failing traces were not opened.
+- Nothing was changed, so no second full run, and no baselines were re-shot.
+- Not run: a repeat of the full parallel run to confirm the 5 stay green under load.
