@@ -41,6 +41,7 @@ for (const [status, turn, action] of TURNS) {
         const button = banner(page).getByRole('link');
         if (action) await expect(button).toHaveText(action);
         else await expect(button).toHaveCount(0);
+        if (status === 'AWAITING_BRIEF') await expect(button).toHaveAttribute('href', `/project/${ID}/brief`); // 6.5: the wizard, not a dead end
         await expect(page.getByRole('list', { name: 'Project progress' })).toBeVisible();
     });
 }

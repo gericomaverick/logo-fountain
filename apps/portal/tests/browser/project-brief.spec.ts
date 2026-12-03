@@ -13,9 +13,10 @@ test('@brief @ui shows every section, labels, answers and the version and date',
     await expect(page.locator('input, textarea')).toHaveCount(0);
 });
 
-test('@brief @ui before submission says so and links back to the overview', async ({ page }) => {
+test('@brief @ui before submission the page is the brief wizard, not the read-only brief', async ({ page }) => {
+    await page.route('**/api/projects/*/brief/draft', (route) => route.fulfill({ json: { draft: null } }));
     await page.goto('/dev/project-brief?brief=0');
-    await expect(page.getByText('You haven’t sent your brief yet')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to overview' })).toHaveAttribute('href', /\/project\/0{8}-0{4}-4000-8000-0{11}1$/);
-    await expect(page.getByText('Brand name', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Brand foundations', level: 2 })).toBeVisible();
+    await expect(page.getByLabel('Brand name')).toBeEditable();
+    await expect(page.getByText(/^Version \d/)).toHaveCount(0);
 });
