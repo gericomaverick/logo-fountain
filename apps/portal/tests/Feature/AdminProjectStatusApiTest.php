@@ -22,7 +22,7 @@ beforeEach(function () {
 
 afterEach(fn () => DB::disconnect());
 
-function psSignIn(User $user): void
+function stSignIn(User $user): void
 {
     $sid = substr(hash('sha256', $user->id.microtime()), 0, 40);
     SessionRows::insert($sid, $user->id, time(), time(), true);
@@ -30,16 +30,16 @@ function psSignIn(User $user): void
     test()->withCredentials()->withCookie(config('session.cookie'), $sid);
 }
 
-function psAdmin(): User
+function stAdmin(): User
 {
     $admin = User::findOrFail(Profile::factory()->admin()->create()->id);
-    psSignIn($admin);
+    stSignIn($admin);
 
     return $admin;
 }
 
 /** A CONCEPTS_READY project with its evidence: a brief and a published concept. */
-function psProject(string $status = 'CONCEPTS_READY'): Project
+function stProject(string $status = 'CONCEPTS_READY'): Project
 {
     $p = Project::factory()->create(['status' => $status]);
     DB::table('project_briefs')->insert(['id' => fake()->uuid(), 'project_id' => $p->id, 'version' => 1,
@@ -49,52 +49,52 @@ function psProject(string $status = 'CONCEPTS_READY'): Project
     return $p;
 }
 
-function psPost(string $id, mixed $body)
+function stPost(string $id, mixed $body)
 {
     return test()->postJson("/api/admin/projects/{$id}/status", is_array($body) ? $body : [], is_array($body) ? [] : ['Content-Type' => 'application/json']);
 }
 
-function psAudits(Project $p): array
+function stAudits(Project $p): array
 {
     return DB::table('audit_events')->where('project_id', $p->id)->where('type', 'state_changed')->orderBy('created_at')->get()
         ->map(fn ($r) => ['actor' => $r->actor_id, ...json_decode($r->payload, true)])->all();
 }
 
-function psStatus(Project $p): string
+function stStatus(Project $p): string
 {
     return (string) DB::table('projects')->where('id', $p->id)->value('status');
 }
 
 it('holds with a trimmed reason: the new status, one audit whose heldVersion is the snapshot updatedAt, the version bumped', function () {
-    $admin = psAdmin();
-    $p = psProject();
-    $res = psPost($p->id, ['status' => '  ON_HOLD ', 'reason' => '  Client asked to pause  '])->assertOk()->json();
+    $admin = stAdmin();
+    $p = stProject();
+    $res = stPost($p->id, ['status' => '  ON_HOLD ', 'reason' => '  Client asked to pause  '])->assertOk()->json();
     expect($res)->toBe(['ok' => true, 'project' => ['id' => $p->id, 'status' => 'ON_HOLD']])
-        ->and(psStatus($p))->toBe('ON_HOLD')
+        ->and(stStatus($p))->toBe('ON_HOLD')
         ->and((int) DB::table('projects')->where('id', $p->id)->value('version'))->toBe(1);
     $snapshot = ProjectSnapshot::for(Project::findOrFail($p->id), $admin->id);
-    expect(psAudits($p))->toEqual([['actor' => $admin->id, 'previousStatus' => 'CONCEPTS_READY', 'nextStatus' => 'ON_HOLD',
+    expect(stAudits($p))->toEqual([['actor' => $admin->id, 'previousStatus' => 'CONCEPTS_READY', 'nextStatus' => 'ON_HOLD',
         'reason' => 'Client asked to pause', 'source' => 'constrained_admin_exception', 'heldVersion' => $snapshot['updatedAt']]]);
 });
 
 it('resumes the recorded phase (source hold_resume, no heldVersion), then cancels', function () {
-    psAdmin();
-    $p = psProject();
-    psPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'Pause'])->assertOk();
-    psPost($p->id, ['status' => 'RESUME', 'reason' => 'Back on'])->assertOk()->assertExactJson(['ok' => true, 'project' => ['id' => $p->id, 'status' => 'CONCEPTS_READY']]);
-    psPost($p->id, ['status' => 'CANCELLED', 'reason' => 'Refund agreed'])->assertOk()->assertJsonPath('project.status', 'CANCELLED');
-    $audits = psAudits($p);
+    stAdmin();
+    $p = stProject();
+    stPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'Pause'])->assertOk();
+    stPost($p->id, ['status' => 'RESUME', 'reason' => 'Back on'])->assertOk()->assertExactJson(['ok' => true, 'project' => ['id' => $p->id, 'status' => 'CONCEPTS_READY']]);
+    stPost($p->id, ['status' => 'CANCELLED', 'reason' => 'Refund agreed'])->assertOk()->assertJsonPath('project.status', 'CANCELLED');
+    $audits = stAudits($p);
     expect($audits)->toHaveCount(3)
         ->and(array_diff_key($audits[1], ['actor' => 1]))->toEqual(['previousStatus' => 'ON_HOLD', 'nextStatus' => 'CONCEPTS_READY', 'reason' => 'Back on', 'source' => 'hold_resume'])
         ->and(array_diff_key($audits[2], ['actor' => 1]))->toEqual(['previousStatus' => 'CONCEPTS_READY', 'nextStatus' => 'CANCELLED', 'reason' => 'Refund agreed', 'source' => 'constrained_admin_exception']);
 });
 
 it('refuses disallowed transitions with 409 INVALID_HOLD_RESUME and audits nothing', function (string $from, string $target) {
-    psAdmin();
-    $p = psProject($from);
-    psPost($p->id, ['status' => $target, 'reason' => 'Why'])->assertStatus(409)
+    stAdmin();
+    $p = stProject($from);
+    stPost($p->id, ['status' => $target, 'reason' => 'Why'])->assertStatus(409)
         ->assertExactJson(['error' => ['message' => 'Recorded phase cannot safely be restored; refresh and review domain evidence', 'code' => 'INVALID_HOLD_RESUME']]);
-    expect(psStatus($p))->toBe($from)->and(psAudits($p))->toBe([]);
+    expect(stStatus($p))->toBe($from)->and(stAudits($p))->toBe([]);
 })->with([
     'resume when not on hold' => ['CONCEPTS_READY', 'RESUME'],
     'hold twice' => ['ON_HOLD', 'ON_HOLD'],
@@ -104,12 +104,12 @@ it('refuses disallowed transitions with 409 INVALID_HOLD_RESUME and audits nothi
 ]);
 
 it('refuses a resume whose hold is stale, missing, not a hold, or whose evidence is gone', function (Closure $spoil) {
-    psAdmin();
-    $p = psProject();
-    psPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'Pause'])->assertOk();
+    stAdmin();
+    $p = stProject();
+    stPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'Pause'])->assertOk();
     $spoil($p);
-    psPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertStatus(409)->assertJsonPath('error.code', 'INVALID_HOLD_RESUME');
-    expect(psStatus($p))->toBe('ON_HOLD');
+    stPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertStatus(409)->assertJsonPath('error.code', 'INVALID_HOLD_RESUME');
+    expect(stStatus($p))->toBe('ON_HOLD');
 })->with([
     'the project changed after the hold' => [fn (Project $p) => DB::table('projects')->where('id', $p->id)->update(['updated_at' => now()->addSecond()])],
     'no hold audit' => [fn (Project $p) => DB::table('audit_events')->where('project_id', $p->id)->delete()],
@@ -122,21 +122,21 @@ it('refuses a resume whose hold is stale, missing, not a hold, or whose evidence
 ]);
 
 it('resumes a legacy hold without heldVersion', function () {
-    psAdmin();
-    $p = psProject('ON_HOLD');
+    stAdmin();
+    $p = stProject('ON_HOLD');
     DB::table('audit_events')->insert(['id' => fake()->uuid(), 'project_id' => $p->id, 'type' => 'state_changed',
         'payload' => json_encode(['previousStatus' => 'CONCEPTS_READY', 'nextStatus' => 'ON_HOLD', 'reason' => 'old'])]);
-    psPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertOk()->assertJsonPath('project.status', 'CONCEPTS_READY');
+    stPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertOk()->assertJsonPath('project.status', 'CONCEPTS_READY');
 });
 
 it('revalidates the evidence of later phases', function (string $phase, Closure $evidence, bool $ok) {
-    psAdmin();
-    $p = psProject('ON_HOLD');
+    stAdmin();
+    $p = stProject('ON_HOLD');
     $evidence($p);
     DB::table('audit_events')->insert(['id' => fake()->uuid(), 'project_id' => $p->id, 'type' => 'state_changed',
         'payload' => json_encode(['previousStatus' => $phase, 'nextStatus' => 'ON_HOLD', 'reason' => 'old'])]);
-    psPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertStatus($ok ? 200 : 409);
-    expect(psStatus($p))->toBe($ok ? $phase : 'ON_HOLD');
+    stPost($p->id, ['status' => 'RESUME', 'reason' => 'Back'])->assertStatus($ok ? 200 : 409);
+    expect(stStatus($p))->toBe($ok ? $phase : 'ON_HOLD');
 })->with([
     'revisions without a pending request' => ['REVISIONS_IN_PROGRESS', fn () => null, false],
     'revisions with a pending request' => ['REVISIONS_IN_PROGRESS', fn (Project $p) => DB::table('revision_requests')->insert(['id' => fake()->uuid(), 'project_id' => $p->id,
@@ -151,10 +151,10 @@ it('revalidates the evidence of later phases', function (string $phase, Closure 
 ]);
 
 it('validates the body in Next order with its messages and next steps', function (mixed $body, int $status, string $code, string $message, string $nextStep) {
-    psAdmin();
-    $p = psProject();
-    psPost($p->id, $body)->assertStatus($status)->assertExactJson(['error' => ['message' => $message, 'code' => $code, 'details' => ['nextStep' => $nextStep]]]);
-    expect(psStatus($p))->toBe('CONCEPTS_READY');
+    stAdmin();
+    $p = stProject();
+    stPost($p->id, $body)->assertStatus($status)->assertExactJson(['error' => ['message' => $message, 'code' => $code, 'details' => ['nextStep' => $nextStep]]]);
+    expect(stStatus($p))->toBe('CONCEPTS_READY');
 })->with([
     'no body' => [null, 400, 'MISSING_STATUS', 'Missing status', 'Provide status in request body.'],
     'blank status' => [['status' => '   ', 'reason' => 'x'], 400, 'MISSING_STATUS', 'Missing status', 'Provide status in request body.'],
@@ -172,24 +172,24 @@ it('validates the body in Next order with its messages and next steps', function
 ]);
 
 it('accepts a 500-unit reason after trimming', function () {
-    psAdmin();
-    $p = psProject();
-    psPost($p->id, ['status' => 'ON_HOLD', 'reason' => '  '.str_repeat('😀', 250).'  '])->assertOk();
+    stAdmin();
+    $p = stProject();
+    stPost($p->id, ['status' => 'ON_HOLD', 'reason' => '  '.str_repeat('😀', 250).'  '])->assertOk();
 });
 
 it('answers 404 PROJECT_NOT_FOUND after the body checks', function (string $id) {
-    psAdmin();
-    psPost($id, ['status' => 'ON_HOLD', 'reason' => 'x'])->assertNotFound()
+    stAdmin();
+    stPost($id, ['status' => 'ON_HOLD', 'reason' => 'x'])->assertNotFound()
         ->assertExactJson(['error' => ['message' => 'Project not found', 'code' => 'PROJECT_NOT_FOUND', 'details' => ['nextStep' => 'Check the project link.']]]);
-    psPost($id, ['status' => 'DELIVERED', 'reason' => 'x'])->assertStatus(400);
+    stPost($id, ['status' => 'DELIVERED', 'reason' => 'x'])->assertStatus(400);
 })->with(['not a uuid' => ['nope'], 'unknown uuid' => ['00000000-0000-4000-8000-000000000000']]);
 
 it('checks the origin first, then sign-in, then admin', function () {
-    $p = psProject();
+    $p = stProject();
     $this->withHeaders(['Origin' => 'https://evil.example'])->postJson("/api/admin/projects/{$p->id}/status", [])->assertForbidden()->assertJsonPath('error.code', 'INVALID_ORIGIN');
     $this->withHeaders(['Origin' => 'https://portal.example.test'])->postJson("/api/admin/projects/{$p->id}/status", ['status' => 'ON_HOLD', 'reason' => 'x'])
         ->assertUnauthorized()->assertJsonPath('error.code', 'UNAUTHORIZED');
-    psSignIn(User::findOrFail(Profile::factory()->create()->id));
-    psPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'x'])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
-    expect(psStatus($p))->toBe('CONCEPTS_READY')->and(psAudits($p))->toBe([]);
+    stSignIn(User::findOrFail(Profile::factory()->create()->id));
+    stPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'x'])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
+    expect(stStatus($p))->toBe('CONCEPTS_READY')->and(stAudits($p))->toBe([]);
 });
