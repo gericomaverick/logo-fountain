@@ -68,6 +68,13 @@ it('returns {snapshot}: the same body the snapshot query builds for the admin (N
     $admin = awsAdmin();
     $p = awsProject();
     $body = $this->getJson("/api/admin/projects/{$p->id}")->assertOk()->json();
+    // Next's key list, copied from apps/web/src/lib/project-snapshot.ts:304-335 (getProjectSnapshot's return), so this is
+    // pinned to Next and not only to ProjectSnapshot::for. Next's asIso() gives undefined for a missing timestamp, so JSON
+    // drops the key: this fixture has no messages and no read state, so latestMessageAt is absent and readState is {}.
+    expect(array_keys($body['snapshot']))->toEqualCanonicalizing([
+        'projectId', 'status', 'overviewStatus', 'statusLabel', 'primaryCta', 'timeline', 'packageCode', 'clientContact', 'createdAt', 'updatedAt', 'entitlements', 'entitlementUsage', 'concepts', 'latestConcepts', 'revisionRequests', 'latestRevisionRequests', 'messages', 'latestBrief', 'hasBriefDraft', 'finalZip', 'latestOrder', 'stuck', 'stuckReason', 'recentAuditEventsCount', 'readState', 'latestConceptAt', 'hasNewMessages', 'hasNewConcepts',
+    ])
+        ->and($body['snapshot']['readState'])->toBe([]);
     expect(array_keys($body))->toBe(['snapshot'])
         ->and(awsUnsigned($body['snapshot']))->toBe(awsUnsigned(json_decode(json_encode(ProjectSnapshot::for($p, $admin->id)), true)))
         ->and($body['snapshot'])->toMatchArray(['projectId' => $p->id, 'status' => 'CONCEPTS_READY'])

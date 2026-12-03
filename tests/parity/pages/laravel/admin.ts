@@ -38,8 +38,10 @@ export function createAdmin(page: Page): AdminPages {
     },
     // Story 7.2: the workspace overview is /admin/projects/{id}. Only Overview exists so far; "files" is the overview in Next too.
     // "messages" / "concepts": Next's admin Messages and Concepts pages POST read-state for that area on load
-    // (apps/web/src/app/admin/projects/[id]/messages/page.tsx:59). Until stories 7.10 / 7.5a build those screens, opening
-    // them makes the same call from the signed-in page, so the queue's unread reason clears as it does on Next.
+    // (apps/web/src/app/admin/projects/[id]/messages/page.tsx:59). SIMULATED: no Laravel Messages/Concepts screen exists yet,
+    // so this page object makes that call itself from the signed-in page and J12's "opening messages clears the unread
+    // reason" check passes whatever any screen does. Story 7.10 (Messages) and story 7.5a (Concepts) must replace this
+    // fetch with navigation to their real screen and re-run J12 (recorded in inventory D-01/D-02 and sprint-status).
     async openProject(id, section = "overview") {
       if (section === "brief" || section === "audit") todo(`openProject(${section})`, section === "brief" ? "7.4" : "7.10")();
       await page.goto(`/admin/projects/${id}`);

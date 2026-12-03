@@ -111,7 +111,7 @@ development_status:
   7-2-project-workspace-overview-and-properties: review
   7-3-status-actions-hold-cancel-resume: backlog
   7-4-brief-view: backlog
-  7-5a-upload-a-new-concept: backlog
+  7-5a-upload-a-new-concept: backlog  # must remove the SIMULATED concepts read-state POST in tests/parity/pages/laravel/admin.ts openProject (story 7.2) and re-run J12
   7-5b-replace-a-concept: backlog
   7-5c-revision-upload: backlog
   7-6-publish-draft-and-delete-concept: backlog
@@ -119,7 +119,7 @@ development_status:
   7-8a-finals-upload-and-replace: backlog
   7-8b-notify-retry-and-admin-download: backlog
   7-9-entitlement-override-and-clean-slate-reset: backlog
-  7-10-audit-log-and-admin-messages: backlog
+  7-10-audit-log-and-admin-messages: backlog  # must remove the SIMULATED messages read-state POST in tests/parity/pages/laravel/admin.ts openProject (story 7.2) and re-run J12
   7-11-health: backlog
   epic-7-retrospective: optional
 
