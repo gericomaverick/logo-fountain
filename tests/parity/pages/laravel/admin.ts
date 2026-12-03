@@ -60,7 +60,31 @@ export function createAdmin(page: Page): AdminPages {
       if (!status) throw new Error(`no admin project overview is open (at ${page.url()})`);
       return status as ProjectStatus;
     },
-    changeStatus: todo("changeStatus", "7.3"),
+    // Story 7.3: the overview's Actions panel offers only the transitions the state machine allows; each opens a
+    // confirm dialog with a required Reason. Not offered → done:false (as Next's missing Resume button).
+    async changeStatus(action, reason) {
+      const trigger = { hold: "Put on hold", cancel: "Cancel project", resume: "Resume recorded phase" }[action];
+      const confirm = { hold: "Hold project", cancel: "Cancel this project", resume: "Resume project" }[action];
+      const panel = page.locator("#status-actions");
+      const button = panel.getByRole("button", { name: trigger, exact: true });
+      if (!(await button.isVisible())) return { done: false, message: `not offered: ${action}` };
+      await button.click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("textbox", { name: /^Reason/ }).fill(reason);
+      const [res] = await Promise.all([
+        page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/admin\/projects\/[^/]+\/status$/.test(r.url())),
+        dialog.getByRole("button", { name: confirm, exact: true }).click(),
+      ]);
+      const body = await res.json().catch(() => null);
+      if (res.ok()) {
+        await dialog.waitFor({ state: "hidden" });
+        await page.locator(`[data-overview-status][data-status="${body?.project?.status}"]`).waitFor();
+        return { done: true };
+      }
+      const message: string = body?.error?.message ?? `HTTP ${res.status()}`;
+      await page.keyboard.press("Escape");
+      return { done: false, message };
+    },
     uploadConcept: todo("uploadConcept", "7.5a"),
     concepts: todo("concepts", "7.5a"),
     deleteConcept: todo("deleteConcept", "7.6"),

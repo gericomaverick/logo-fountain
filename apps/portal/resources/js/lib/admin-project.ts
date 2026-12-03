@@ -122,3 +122,36 @@ export function reprocessMessage(result: ReprocessResult): string {
         ? 'That checkout was already fulfilled. Access is checked and no email was sent twice.'
         : 'Checkout reprocessed. The project is set up and the customer has been emailed.';
 }
+
+// Story 7.3 (D-03, X-07): hold, cancel and resume. Mirrors App\Domain\ProjectState's transitions for the three
+// targets the status endpoint accepts; the server stays the authority (409 INVALID_HOLD_RESUME on anything else).
+export type StatusAction = 'hold' | 'cancel' | 'resume';
+
+const FLOW_STATES = ['AWAITING_BRIEF', 'BRIEF_SUBMITTED', 'IN_DESIGN', 'CONCEPTS_READY', 'REVISIONS_IN_PROGRESS', 'AWAITING_APPROVAL', 'FINAL_FILES_READY', 'DELIVERED'];
+
+/** The status actions offered for a project status, in display order. */
+export function statusActions(status: string): StatusAction[] {
+    if (status === 'ON_HOLD') return ['resume', 'cancel'];
+    if (!FLOW_STATES.includes(status)) return [];
+    return status === 'DELIVERED' ? ['hold'] : ['hold', 'cancel'];
+}
+
+/** The request body's `status` for an action. */
+export function statusTarget(action: StatusAction): 'ON_HOLD' | 'CANCELLED' | 'RESUME' {
+    return action === 'hold' ? 'ON_HOLD' : action === 'cancel' ? 'CANCELLED' : 'RESUME';
+}
+
+export const REASON_MAX = 500;
+
+/** The reason field's error, or null when it can be sent: 1-500 characters after trimming (the server counts UTF-16 units, as JS does). */
+export function reasonError(reason: string): string | null {
+    const trimmed = reason.trim();
+    if (!trimmed) return 'Enter a reason.';
+    if (trimmed.length > REASON_MAX) return `Keep the reason to ${REASON_MAX} characters or fewer.`;
+    return null;
+}
+
+/** The fallback when a failed status change returns no readable error (Next: "Cannot safely resume project"). */
+export function statusActionFallback(action: StatusAction): string {
+    return action === 'resume' ? 'Cannot safely resume project' : action === 'hold' ? 'Cannot put the project on hold' : 'Cannot cancel the project';
+}

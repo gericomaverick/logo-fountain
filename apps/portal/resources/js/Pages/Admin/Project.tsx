@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react';
 import { AllowanceMeter } from '@/Components/ui/AllowanceMeter';
 import { Button } from '@/Components/ui/Button';
 import { Card, Panel } from '@/Components/ui/Card';
+import { ConfirmDialog } from '@/Components/ui/ConfirmDialog';
 import { EmptyState } from '@/Components/ui/EmptyState';
 import { Field } from '@/Components/ui/Field';
 import { InlineAlert } from '@/Components/ui/InlineAlert';
@@ -13,6 +14,7 @@ import { PollingStatus } from '@/Components/ui/PollingStatus';
 import { PrivateImage } from '@/Components/ui/PrivateImage';
 import { PropertiesPanel } from '@/Components/ui/PropertiesPanel';
 import { StageTracker } from '@/Components/ui/StageTracker';
+import { Textarea } from '@/Components/ui/Textarea';
 import { usePolling } from '@/hooks/usePolling';
 import { AdminShell } from '@/Layouts/AdminShell';
 import {
@@ -25,10 +27,16 @@ import {
     parseSnapshot,
     pendingByConcept,
     pendingCues,
+    REASON_MAX,
+    reasonError,
     reprocessMessage,
+    statusActionFallback,
+    statusActions,
+    statusTarget,
     workspaceTitle,
     type AdminSnapshot,
     type ReprocessResult,
+    type StatusAction,
 } from '@/lib/admin-project';
 import { statusLabel } from '@/lib/admin-queue';
 import { logoutAndVerifySession } from '@/lib/auth';
@@ -41,7 +49,9 @@ import { POLL_INTERVALS } from '@/lib/polling';
  * their pending counts, the timeline; the properties column holds client, package, allowances and order/payment
  * with Reprocess when the checkout is stuck. Polls GET /api/admin/projects/{id} every 2 s (same body as the first
  * render); <PrivateImage> keeps each signed URL until its imageKey changes or it nears expiry (DV-12), so nothing
- * re-downloads. Section tabs list only screens that exist (Concepts, Messages, Brief, Files, Audit come with 7.3+).
+ * re-downloads. Section tabs list only screens that exist (Concepts, Messages, Brief, Files, Audit come with 7.4+).
+ * Story 7.3 (D-03, X-07): the properties column's Actions panel holds Put on hold / Cancel project / Resume recorded
+ * phase, each only when the state machine allows it, each behind a confirm dialog with a required reason (1-500).
  */
 type Props = { projectId: string; snapshot: AdminSnapshot; user: { name: string; email: string } };
 
@@ -73,7 +83,7 @@ export default function Project({ projectId, snapshot: initial, user }: Props) {
             areaHrefs={{ queue: '/admin', health: '/admin/health' }}
             userMenu={userMenu}
             project={{ name: title, current: 'overview', hrefs: { overview: `/admin/projects/${projectId}` } }}
-            properties={<Properties snap={snap} onReprocessed={polling.refresh} />}
+            properties={<Properties projectId={projectId} snap={snap} onReprocessed={polling.refresh} />}
         >
             <Head title={title} />
             <div className="flex flex-col gap-2">
@@ -83,6 +93,11 @@ export default function Project({ projectId, snapshot: initial, user }: Props) {
                     {snap.primaryCta ? <span className="text-fg-3"> · Next: {snap.primaryCta}</span> : null}
                 </p>
             </div>
+            {snap.status === 'ON_HOLD' ? (
+                <InlineAlert tone="warning" title="This project is on hold.">
+                    Resume recorded phase (in Actions) restores the phase it was in before the hold.
+                </InlineAlert>
+            ) : null}
             <PollingStatus reconnecting={polling.reconnecting} announcement={polling.announcement} refresh={polling.refresh} />
             <Pending snap={snap} />
             <Concepts snap={snap} />
@@ -165,7 +180,7 @@ function Concepts({ snap }: { snap: AdminSnapshot }) {
     );
 }
 
-function Properties({ snap, onReprocessed }: { snap: AdminSnapshot; onReprocessed: () => void }) {
+function Properties({ projectId, snap, onReprocessed }: { projectId: string; snap: AdminSnapshot; onReprocessed: () => void }) {
     const contact = snap.clientContact;
     const order = snap.latestOrder;
     return (
@@ -181,6 +196,7 @@ function Properties({ snap, onReprocessed }: { snap: AdminSnapshot; onReprocesse
                     { key: 'project', label: 'Project id', value: snap.projectId, mono: true },
                 ]}
             />
+            <StatusActions projectId={projectId} status={snap.status} onDone={onReprocessed} />
             <Panel title="Allowances" level={2}>
                 <div className="flex flex-col gap-4">
                     <AllowanceMeter label="Concepts" noun={{ one: 'concept', many: 'concepts' }} usage={snap.entitlementUsage.concepts} />
@@ -248,5 +264,127 @@ function Reprocess({ snap, onDone }: { snap: AdminSnapshot; onDone: () => void }
                 </InlineAlert>
             ) : null}
         </form>
+    );
+}
+
+const ACTION_COPY: Record<StatusAction, { trigger: string; title: string; description: string; confirm: string; pending: string; done: string; danger: boolean }> = {
+    hold: {
+        trigger: 'Put on hold',
+        title: 'Put this project on hold?',
+        description: 'The project pauses in its current phase. Resume restores that phase later; usage is not reset.',
+        confirm: 'Hold project',
+        pending: 'Holding…',
+        done: 'Project put on hold.',
+        danger: false,
+    },
+    cancel: {
+        trigger: 'Cancel project',
+        title: 'Cancel this project?',
+        description: 'A cancelled project can’t be resumed. Only a refund can follow.',
+        confirm: 'Cancel this project',
+        pending: 'Cancelling…',
+        done: 'Project cancelled.',
+        danger: true,
+    },
+    resume: {
+        trigger: 'Resume recorded phase',
+        title: 'Resume the recorded phase?',
+        description:
+            'Restores the phase recorded when the project was put on hold, if nothing changed since and its evidence still holds (brief, visible concepts, pending revisions, approval, final files). Usage is not reset.',
+        confirm: 'Resume project',
+        pending: 'Resuming…',
+        done: 'Project resumed.',
+        danger: false,
+    },
+};
+
+function StatusActions({ projectId, status, onDone }: { projectId: string; status: string; onDone: () => void }) {
+    const actions = statusActions(status);
+    const [done, setDone] = useState<string | null>(null);
+    if (actions.length === 0) return null;
+    return (
+        <Panel title="Actions" level={2} id="status-actions">
+            <div className="flex flex-col gap-2">
+                {actions.map((action) => (
+                    <StatusActionDialog
+                        key={action}
+                        projectId={projectId}
+                        action={action}
+                        onDone={() => {
+                            setDone(ACTION_COPY[action].done);
+                            onDone();
+                        }}
+                    />
+                ))}
+                {done ? (
+                    <InlineAlert tone="success" announce>
+                        {done}
+                    </InlineAlert>
+                ) : null}
+            </div>
+        </Panel>
+    );
+}
+
+function StatusActionDialog({ projectId, action, onDone }: { projectId: string; action: StatusAction; onDone: () => void }) {
+    const copy = ACTION_COPY[action];
+    const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState('');
+    const [fieldError, setFieldError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [pending, setPending] = useState(false);
+
+    const confirm = async () => {
+        const invalid = reasonError(reason);
+        setFieldError(invalid);
+        if (invalid || pending) return;
+        setPending(true);
+        setError(null);
+        try {
+            const res = await fetch(`/api/admin/projects/${projectId}/status`, {
+                method: 'POST',
+                headers: JSON_HEADERS,
+                credentials: 'same-origin',
+                body: JSON.stringify({ status: statusTarget(action), reason: reason.trim() }),
+            });
+            const body = await res.json().catch(() => null);
+            if (res.ok) {
+                setOpen(false);
+                setReason('');
+                onDone();
+            } else {
+                setError(apiError(body, statusActionFallback(action)));
+            }
+        } catch {
+            setError(`${statusActionFallback(action)}. Check your connection and try again.`);
+        }
+        setPending(false);
+    };
+
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (!next) {
+                    setError(null);
+                    setFieldError(null);
+                }
+            }}
+            trigger={<Button variant={copy.danger ? 'danger' : 'secondary'}>{copy.trigger}</Button>}
+            title={copy.title}
+            description={copy.description}
+            tone={copy.danger ? 'danger' : 'default'}
+            confirmLabel={copy.confirm}
+            pendingLabel={copy.pending}
+            cancelLabel="Go back"
+            pending={pending}
+            error={error}
+            onConfirm={() => void confirm()}
+        >
+            <Field label="Reason" hint="Recorded in the audit log." error={fieldError} count={{ length: reason.trim().length, max: REASON_MAX }}>
+                <Textarea value={reason} readOnly={pending} onChange={(e) => setReason(e.target.value)} />
+            </Field>
+        </ConfirmDialog>
     );
 }

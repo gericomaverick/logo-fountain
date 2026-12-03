@@ -12,7 +12,11 @@ import {
     pendingByConcept,
     pendingCues,
     pendingFeedbackForLatest,
+    reasonError,
     reprocessMessage,
+    statusActionFallback,
+    statusActions,
+    statusTarget,
     workspaceTitle,
     type AdminRevisionRequest,
     type AdminSnapshot,
@@ -85,5 +89,34 @@ describe('admin workspace logic', () => {
         assert.match(reprocessMessage({ ok: true, deduped: false }), /customer has been emailed/);
         assert.match(reprocessMessage({ ok: true, deduped: true }), /no email was sent twice/);
         assert.equal(reprocessMessage({ ok: false, message: 'Checkout session not found' }), 'Checkout session not found');
+    });
+});
+
+describe('status actions (story 7.3)', () => {
+    test('offers hold and cancel in flow states, hold only once delivered, resume and cancel on hold, nothing when closed', () => {
+        assert.deepEqual(statusActions('CONCEPTS_READY'), ['hold', 'cancel']);
+        assert.deepEqual(statusActions('AWAITING_BRIEF'), ['hold', 'cancel']);
+        assert.deepEqual(statusActions('DELIVERED'), ['hold']);
+        assert.deepEqual(statusActions('ON_HOLD'), ['resume', 'cancel']);
+        assert.deepEqual(statusActions('CANCELLED'), []);
+        assert.deepEqual(statusActions('REFUNDED'), []);
+        assert.deepEqual(statusActions('concepts_ready'), []);
+    });
+    test('maps each action to the endpoint status', () => {
+        assert.equal(statusTarget('hold'), 'ON_HOLD');
+        assert.equal(statusTarget('cancel'), 'CANCELLED');
+        assert.equal(statusTarget('resume'), 'RESUME');
+    });
+    test('requires a reason of 1-500 characters after trimming, counted as the server counts', () => {
+        assert.equal(reasonError('   '), 'Enter a reason.');
+        assert.equal(reasonError(`  ${'a'.repeat(500)}  `), null);
+        assert.equal(reasonError('a'.repeat(501)), 'Keep the reason to 500 characters or fewer.');
+        assert.equal(reasonError('😀'.repeat(250)), null);
+        assert.equal(reasonError('😀'.repeat(251)), 'Keep the reason to 500 characters or fewer.');
+    });
+    test('falls back to a plain sentence per action', () => {
+        assert.equal(statusActionFallback('resume'), 'Cannot safely resume project');
+        assert.equal(statusActionFallback('hold'), 'Cannot put the project on hold');
+        assert.equal(statusActionFallback('cancel'), 'Cannot cancel the project');
     });
 });
