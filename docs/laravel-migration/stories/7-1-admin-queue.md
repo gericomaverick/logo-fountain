@@ -11,7 +11,10 @@ Status: in-progress. **API half done; UI half open.**
 
 ## Differences from Next
 - Next's API route is a flat list only; sectioning/urgency is computed in `app/admin/page.tsx`. The `?view=queue` view is additive so the list contract stays identical.
-- Text search is not implemented (Next's route has none; the page-level search is UI work).
+- **Search:** there is no Next API for it. `GET /api/admin/projects` takes only `?status=` (exact), and `app/admin/page.tsx` has no search code (grep), so any text search is UI-side filtering of the loaded list. Not implemented in the API.
+- **`?view=queue` is an addition**, not a Next endpoint. It encodes Next's rules: section = needs-action if `pendingFeedbackCount > 0 || hasNewMessages`, else by status (`src/lib/admin-dashboard.ts:3-4` status sets, `:6-10` `getSectionKey`, `:18-21` `deriveProjectBadgeState`); urgency score = feedback x100 (`src/app/admin/page.tsx:97`), unread +60 (`:98`), new concepts +20 (`:99`), stuck +50 (`:100-101`), sorted by score (`compareByUrgency`, `:105`).
+- Parity: `admin-projects.spec.ts` needs no Laravel page object (it calls the API through `s.admin.get`); `admin.queue()` stays a stub for the UI half. Passes on Laravel (3 passed, `laravel-stack.mjs "@admin&@api" --only "D-01 projects list"`).
+- Tracked: the 3 `ConceptApiTest` failures seen on the first full run did not recur (see report); cause unproven.
 
 ## UI half (open)
 Queue screen, and the Laravel parity page object `admin.queue()` (`tests/parity/pages/laravel/admin.ts`, still a stub).
