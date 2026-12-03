@@ -222,3 +222,67 @@ it('does not grow its queries with the number of projects', function () {
     }
     expect($count('/api/admin/projects'))->toBe($list2)->and($count('/api/admin/projects?view=queue'))->toBe($queue2);
 });
+
+function aqComment(Project $p, string $at): void
+{
+    $c = Concept::query()->where('project_id', $p->id)->firstOrFail();
+    DB::table('concept_comments')->insert(['id' => fake()->uuid(), 'project_id' => $p->id, 'concept_id' => $c->id,
+        'author_id' => Profile::factory()->create()->id, 'body' => 'c', 'created_at' => $at]);
+}
+
+function aqSeen(User $admin, Project $p, array $cols): void
+{
+    DB::table('project_read_states')->insert(['id' => fake()->uuid(), 'user_id' => $admin->id, 'project_id' => $p->id,
+        'created_at' => now(), 'updated_at' => now()] + $cols);
+}
+
+it('flags new concepts from created_at, updated_at-only changes and comments, scoring +20 and a concepts chip', function () {
+    $admin = aqAdmin();
+    $upd = aqProject('AWAITING_BRIEF');
+    Concept::factory()->create(['project_id' => $upd->id, 'number' => 1, 'status' => 'published']);
+    DB::table('concepts')->where('project_id', $upd->id)->update(['created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-03-01 00:00:00']);
+    aqSeen($admin, $upd, ['last_seen_concepts_at' => '2026-02-01 00:00:00']);
+    $old = aqProject('AWAITING_BRIEF');
+    Concept::factory()->create(['project_id' => $old->id, 'number' => 1, 'status' => 'published']);
+    DB::table('concepts')->where('project_id', $old->id)->update(['created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+    aqSeen($admin, $old, ['last_seen_concepts_at' => '2026-02-01 00:00:00']);
+    $com = aqProject('AWAITING_BRIEF');
+    Concept::factory()->create(['project_id' => $com->id, 'number' => 1, 'status' => 'published']);
+    DB::table('concepts')->where('project_id', $com->id)->update(['created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
+    DB::table('projects')->where('id', $com->id)->update(['updated_at' => '2026-01-01 00:00:00']);
+    aqComment($com, '2026-04-01 00:00:00.123');
+    aqSeen($admin, $com, ['last_seen_concepts_at' => '2026-02-01 00:00:00']);
+
+    $items = collect($this->getJson('/api/admin/projects?view=queue')->json('sections.in-progress'))->keyBy('id');
+    expect($items[$upd->id]['hasNewConcepts'])->toBeTrue()
+        ->and($items[$upd->id]['urgency'])->toBe(20)
+        ->and($items[$upd->id]['chips'])->toContain(['kind' => 'concepts'])
+        ->and($items[$upd->id]['latestActivityAt'])->toMatch('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/')
+        ->and($items[$old->id]['hasNewConcepts'])->toBeFalse()
+        ->and($items[$com->id]['hasNewConcepts'])->toBeTrue()
+        ->and($items[$com->id]['latestActivityAt'])->toBe('2026-04-01T00:00:00.123Z');
+});
+
+it('treats a read state exactly equal to the latest message as read, and shows the stuck chip', function () {
+    $admin = aqAdmin();
+    $p = aqProject('AWAITING_BRIEF');
+    aqMessage($p, 'user', '2026-01-01 00:00:00');
+    aqSeen($admin, $p, ['last_seen_messages_at' => '2026-01-01 00:00:00']);
+    $q = $this->getJson('/api/admin/projects?view=queue')->assertOk();
+    expect($q->json('unreadMessages'))->toBe(0)
+        ->and($q->json('sections.in-progress.0.hasNewMessages'))->toBeFalse();
+
+    $s = aqProject('ORDER_PAID');
+    aqOrder($s, 'FAILED', now()->addDay()->toDateTimeString());
+    $item = collect($this->getJson('/api/admin/projects?view=queue')->json('sections'))->flatten(1)->firstWhere('id', $s->id);
+    expect($item['stuck'])->toBeTrue()->and($item['chips'])->toContain(['kind' => 'stuck', 'reason' => $item['stuckReason']]);
+});
+
+it('applies ?status= together with view=queue', function () {
+    aqAdmin();
+    $a = aqProject('AWAITING_BRIEF');
+    aqProject('CANCELLED');
+    $q = $this->getJson('/api/admin/projects?view=queue&status=AWAITING_BRIEF')->assertOk();
+    expect(collect($q->json('sections'))->flatten(1)->pluck('id')->all())->toBe([$a->id])
+        ->and(array_sum($q->json('counts')))->toBe(1);
+});

@@ -55,7 +55,8 @@ final class AdminQueue
         $messages = DB::table('messages')->whereIn('project_id', $ids)->where('kind', '!=', 'system')
             ->groupBy('project_id')->selectRaw('project_id, max(created_at) as latest')->pluck('latest', 'project_id');
         $concepts = DB::table('concepts')->whereIn('project_id', $ids)->whereIn('status', ['published', 'approved'])
-            ->groupBy('project_id')->selectRaw('project_id, max(created_at) as latest')->pluck('latest', 'project_id');
+            // Next's computeLatestConceptActivityAt: a concept's activity is max(created_at, updated_at).
+            ->groupBy('project_id')->selectRaw('project_id, max(greatest(created_at, updated_at)) as latest')->pluck('latest', 'project_id');
         $comments = DB::table('concept_comments')->whereIn('project_id', $ids)
             ->groupBy('project_id')->selectRaw('project_id, max(created_at) as latest')->pluck('latest', 'project_id');
         $reads = DB::table('project_read_states')->where('user_id', $adminId)->whereIn('project_id', $ids)->get()->keyBy('project_id');
@@ -103,7 +104,7 @@ final class AdminQueue
                 'clientContact' => $contacts[$r['client_id']] ?? null,
                 'pendingFeedbackCount' => $feedback, 'hasNewMessages' => $hasNewMessages, 'hasNewConcepts' => $hasNewConcepts,
                 'stuck' => $reason !== null, 'stuckReason' => $reason, 'chips' => $chips, 'urgency' => $score,
-                'latestActivityAt' => $activity?->toIso8601String(),
+                'latestActivityAt' => $activity?->utc()->format('Y-m-d\TH:i:s.v\Z'),
                 // Opening an item lands on the section that needs action (pending feedback → the concepts thread).
                 'href' => $feedback > 0 ? "/admin/projects/{$id}/concepts#pending-feedback" : "/admin/projects/{$id}",
                 '_activity' => $activity?->getTimestampMs() ?? 0,
