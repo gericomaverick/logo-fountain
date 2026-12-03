@@ -2,6 +2,7 @@
 
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\AccountController;
+use App\Http\Controllers\Pages\AdminProjectPageController;
 use App\Http\Controllers\Pages\AdminQueuePageController;
 use App\Http\Controllers\Pages\DashboardController;
 use App\Http\Controllers\Pages\ProjectBriefPageController;
@@ -51,6 +52,7 @@ Route::get('/project/{id}/messages', [ProjectMessagesController::class, 'show'])
 Route::get('/project/{id}/brief', [ProjectBriefPageController::class, 'show'])->middleware('auth.verified')->name('project.brief');
 Route::get('/project/{id}/files', [ProjectFilesController::class, 'show'])->middleware('auth.verified')->name('project.files');
 Route::get('/admin', AdminQueuePageController::class)->middleware('admin')->name('admin.queue');
+Route::get('/admin/projects/{id}', AdminProjectPageController::class)->middleware('admin')->name('admin.project');
 Route::get('/account', [AccountController::class, 'account'])->middleware('auth.verified')->name('account');
 Route::get('/invoices', [AccountController::class, 'invoices'])->middleware('auth.verified')->name('account.invoices');
 
@@ -81,6 +83,35 @@ if (app()->environment(['local', 'testing'])) {
     // Story 6.1: the project list with fixture rows (`?n=` projects, default 3, up to 5), for tests/browser/project-list.spec.ts.
     // Story 7.1 UI: the admin Queue with a sample user; the spec stubs /api/admin/projects.
     Route::get('/dev/admin', fn () => Inertia::render('Admin/Queue', ['user' => ['name' => 'Ada Admin', 'email' => 'ada@example.com']]))->name('dev.admin');
+    // Story 7.2: the admin workspace overview with a fixture snapshot, for tests/browser/admin-workspace.spec.ts (the spec
+    // stubs /api/admin/projects/{id}, https://img.test/** and the reprocess call). `?stuck=1` a stuck PENDING order; `?empty=1` no concepts or requests.
+    Route::get('/dev/admin-project', function (Request $request) {
+        $id = '00000000-0000-4000-8000-0000000000a1';
+        $empty = $request->boolean('empty');
+        $stuck = $request->boolean('stuck');
+        $concept = fn (int $n) => ['id' => "c{$n}", 'number' => $n, 'status' => 'published', 'notes' => null, 'createdAt' => "2026-11-0{$n}T10:00:00Z",
+            'updatedAt' => "2026-11-0{$n}T10:00:00Z", 'revisionVersion' => 1, 'imageUrl' => "https://img.test/c{$n}.png?sig=1", 'imageKey' => "k{$n}"];
+
+        return Inertia::render('Admin/Project', [
+            'projectId' => $id,
+            'snapshot' => [
+                'projectId' => $id, 'status' => 'CONCEPTS_READY', 'overviewStatus' => 'CONCEPTS_READY', 'primaryCta' => 'Review concepts', 'packageCode' => 'professional',
+                'timeline' => ProjectTimeline::build('CONCEPTS_READY', [], false),
+                'clientContact' => ['fullName' => 'Sam Rivera', 'email' => 'sam@example.com'],
+                'createdAt' => '2026-11-01T09:00:00Z', 'updatedAt' => '2026-11-03T09:00:00Z',
+                'entitlementUsage' => ['concepts' => ['limit' => 2, 'consumed' => $empty ? 0 : 2, 'reserved' => 0, 'remaining' => $empty ? 2 : 0],
+                    'revisions' => ['limit' => 3, 'consumed' => 0, 'reserved' => $empty ? 0 : 1, 'remaining' => $empty ? 3 : 2]],
+                'concepts' => $empty ? [] : [$concept(2), $concept(1)],
+                'revisionRequests' => $empty ? [] : [['id' => 'r1', 'status' => 'requested', 'body' => 'Bolder wordmark, please.', 'createdAt' => '2026-11-03T08:00:00Z',
+                    'updatedAt' => '2026-11-03T08:00:00Z', 'concept' => ['id' => 'c2', 'number' => 2], 'user' => ['id' => 'u1', 'email' => 'sam@example.com', 'fullName' => 'Sam Rivera']]],
+                'latestBrief' => ['answers' => ['brandName' => 'Northvale Coffee']],
+                'latestOrder' => ['id' => 'o1', 'status' => $stuck ? 'PENDING' : 'FULFILLED', 'stripeCheckoutSessionId' => 'cs_test_fixture', 'createdAt' => '2026-11-01T09:00:00Z'],
+                'stuck' => $stuck, 'stuckReason' => $stuck ? 'Order status is PENDING.' : null,
+                'hasNewMessages' => ! $empty, 'hasNewConcepts' => false,
+            ],
+            'user' => ['name' => 'Ada Admin', 'email' => 'ada@example.com'],
+        ]);
+    })->name('dev.admin-project');
     Route::get('/dev/dashboard', function (Request $request) {
         $rows = [
             ['id' => '00000000-0000-4000-8000-000000000001', 'status' => 'CONCEPTS_READY', 'packageCode' => 'professional', 'name' => 'Northvale Coffee', 'hasNewConcepts' => true, 'hasNewMessages' => false],

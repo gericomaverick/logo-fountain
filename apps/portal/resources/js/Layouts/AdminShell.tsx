@@ -47,7 +47,8 @@ type Props = {
     project?: {
         name: string;
         current: AdminSection;
-        hrefs: Record<AdminSection, string>;
+        /** Only sections with an href are shown: a section whose screen doesn't exist yet has no tab (no dead links). */
+        hrefs: Partial<Record<AdminSection, string>>;
         /** Unread / pending markers on sections (e.g. feedback waiting), shown as dots. */
         isNew?: Partial<Record<AdminSection, boolean>>;
     };
@@ -103,7 +104,10 @@ export function AdminShell({ area, areaHrefs, userMenu, project, properties, chi
                                 <TabNav
                                     label="Project sections"
                                     current={project.current}
-                                    items={ADMIN_SECTIONS.map((s) => ({ key: s.key, label: s.label, href: project.hrefs[s.key], isNew: Boolean(project.isNew?.[s.key]) }))}
+                                    items={ADMIN_SECTIONS.flatMap((s) => {
+                                        const href = project.hrefs[s.key];
+                                        return href ? [{ key: s.key, label: s.label, href, isNew: Boolean(project.isNew?.[s.key]) }] : [];
+                                    })}
                                 />
                             </div>
                         ) : null}
