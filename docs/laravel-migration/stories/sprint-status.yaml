@@ -109,7 +109,7 @@ development_status:
   epic-7: backlog
   7-1-admin-queue: in-progress
   7-2-project-workspace-overview-and-properties: review
-  7-3-status-actions-hold-cancel-resume: backlog
+  7-3-status-actions-hold-cancel-resume: review  # 6 D-03 parity tests wait on the 7.10 audit route; re-run then
   7-4-brief-view: backlog
   7-5a-upload-a-new-concept: backlog  # must remove the SIMULATED concepts read-state POST in tests/parity/pages/laravel/admin.ts openProject (story 7.2) and re-run J12
   7-5b-replace-a-concept: backlog
