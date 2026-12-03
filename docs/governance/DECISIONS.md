@@ -68,3 +68,5 @@ YYYY-MM-DD — <Decision>. Rationale: <why>. Impact: <what changes>. #decision
 2026-11-24 — Epic 6 UI gate: owner: @upsell&@ui stands in for @client&@ui, 2026-11-24. Rationale: only the upsell journeys exist for the Overview; @client&@ui was not run. Impact: stories 6.2b-6.4 record the @upsell&@ui result. #decision
 
 2026-11-26 — Epic 6 UI review: owner approved the Overview (6.2b/6.3/6.4) screenshots, and accepted dropping Next's "unread messages" and "new concepts" primary-action prompts on the Overview (6-2b deviation list). Owner also kept the project-list "new" dots counting concept comments (snapshot rule, differs from Next /dashboard; recorded in story 6.1). Rationale: matches the Overview and snapshot, and UX §2.5's turn model. Impact: no change to Next. #decision
+
+2026-12-03 — ADR-030: HeroUI v3 (exact pin 3.2.7; 3.2.8 from 2026-12-13) under Button, Input, Select and Dialog, superseding only ADR-022's Radix Dialog part; layers containment, focus-return fallback to main and our 2 px outline kept. Owner approved the adoption after the trial merged (047c6da). Impact: ADR-030, stories/heroui-adoption.md.

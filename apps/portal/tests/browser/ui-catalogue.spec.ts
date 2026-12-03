@@ -17,6 +17,8 @@ async function openCatalogue(page: Page, theme: Theme = 'light') {
 /** Waits for every finite CSS animation (e.g. a dialog's fade-in) to end: axe measures colour contrast
  *  on what is painted, and a half-faded overlay reads as low contrast on slow CI machines (story 1.9 CI). */
 async function settleAnimations(page: Page) {
+    // Two frames first: right after a dialog is visible its open animation may not have started yet.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.waitForFunction(() =>
         document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity),
     );
@@ -88,6 +90,7 @@ test.describe('L7a accessibility @visual', () => {
         });
 
         test(`every overlay has no serious axe violations (${theme}) @visual`, async ({ page }) => {
+            await page.emulateMedia({ reducedMotion: 'reduce' }); // no half-faded overlay under axe
             await page.clock.install();
             await openCatalogue(page, theme);
             for (const [name, open] of Object.entries(OVERLAYS)) {

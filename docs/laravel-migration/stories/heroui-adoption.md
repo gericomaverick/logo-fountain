@@ -65,3 +65,13 @@ Round 1 (HeroUI 3.2.8):
 - Screen-reader testing.
 - Whether the removed-trigger spec fails without `FocusFallback`. It wasn't run that way; the React Aria source (`FocusScope.mjs`, which falls back only to an ancestor focus scope) suggests it would.
 - The cause of the one phone axe `color-contrast` failure in the full run.
+
+## Verify run (2026-12-03, branch `workbench/heroui-verify` from 047c6da)
+
+- `bin/ui-test`: 254 of 254 unit tests, lint and typecheck pass.
+- Targeted browser run (`project-brief-wizard`, `project-brief`, `project-overview`, `ui-catalogue`; desktop and phone): 148 of 148 pass.
+- One full `bin/browser-test`: 523 pass, 18 skipped, **5 fail**: `ui-media.spec.ts:115` (axe, light and dark, desktop and phone; the phone dark one timed out at 30 s inside `AxeBuilder.analyze`) and `ui-catalogue.spec.ts:68` (dark desktop baseline test).
+- **Those 5 have NOT been re-run**, so their cause is unknown (timeout under load, flake or real). The run stopped because disk fell below 5.5Gi; the re-runs wait for the owner's disk decision.
+- No baselines were re-shot.
+- Flake fix (phone dark type-to-confirm contrast): `settleAnimations` in `ui-catalogue.spec.ts` waits two frames before waiting for animations to end, and the "every overlay" axe test sets `reducedMotion: 'reduce'`. No assertion weakened. It did not recur in the 148-test run, which does not prove it is gone.
+- ADR-030 records the decision (supersedes ADR-022's Radix Dialog part).
