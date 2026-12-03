@@ -7,6 +7,8 @@ use App\Models\Project;
 use App\Models\User;
 use App\Queries\ProjectSnapshot;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Tests\Support\SessionRows;
 use Tests\Support\TruncatesDatabaseAsOwner;
 
@@ -192,4 +194,18 @@ it('checks the origin first, then sign-in, then admin', function () {
     stSignIn(User::findOrFail(Profile::factory()->create()->id));
     stPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'x'])->assertForbidden()->assertJsonPath('error.code', 'FORBIDDEN');
     expect(stStatus($p))->toBe('CONCEPTS_READY')->and(stAudits($p))->toBe([]);
+});
+
+it('sends no mail or notification and adds no message on a status change', function () {
+    Mail::fake();
+    Notification::fake();
+    stAdmin();
+    $p = stProject();
+    $messages = DB::table('messages')->where('project_id', $p->id)->count();
+    stPost($p->id, ['status' => 'ON_HOLD', 'reason' => 'Pause'])->assertOk();
+    stPost($p->id, ['status' => 'CANCELLED', 'reason' => 'Done'])->assertOk();
+    Mail::assertNothingSent();
+    Mail::assertNothingQueued();
+    Notification::assertNothingSent();
+    expect(DB::table('messages')->where('project_id', $p->id)->count())->toBe($messages);
 });

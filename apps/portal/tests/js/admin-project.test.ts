@@ -100,6 +100,7 @@ describe('status actions (story 7.3)', () => {
         assert.deepEqual(statusActions('ON_HOLD'), ['resume', 'cancel']);
         assert.deepEqual(statusActions('CANCELLED'), []);
         assert.deepEqual(statusActions('REFUNDED'), []);
+        assert.deepEqual(statusActions('SOMETHING_ELSE'), []);
         assert.deepEqual(statusActions('concepts_ready'), []);
     });
     test('maps each action to the endpoint status', () => {

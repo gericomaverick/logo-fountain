@@ -42,6 +42,27 @@ test('@ui admin status: hold needs a reason, posts it trimmed, and the panel the
     await expect(page.locator('[data-overview-status]')).toHaveAttribute('data-status', 'ON_HOLD');
     await expect(page.getByText('This project is on hold.')).toBeVisible();
     await expect(actions(page).getByRole('button')).toHaveText(['Resume recorded phase', 'Cancel project']);
+    await expect(actions(page).getByRole('status')).toContainText('Project put on hold.');
+    await expect(actions(page).locator('[data-status-done]')).toBeFocused();
+});
+
+test('@ui admin status: cancelling keeps the panel, its success message and focus', async ({ page }) => {
+    const state = { status: null as string | null };
+    await stubPoll(page, state);
+    await page.route(`**/api/admin/projects/${ID}/status`, (r) => {
+        state.status = 'CANCELLED';
+        return r.fulfill({ json: { ok: true, project: { id: ID, status: 'CANCELLED' } } });
+    });
+    await page.goto('/dev/admin-project');
+    await actions(page).getByRole('button', { name: 'Cancel project' }).click({ timeout: 15_000 });
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox', { name: /^Reason/ }).fill('Refund agreed');
+    await dialog.getByRole('button', { name: 'Cancel this project' }).click();
+    await expect(page.locator('[data-overview-status]')).toHaveAttribute('data-status', 'CANCELLED');
+    await expect(actions(page).getByRole('status')).toBeVisible();
+    await expect(actions(page).getByRole('status')).toContainText('Project cancelled.');
+    await expect(actions(page).getByText('No actions available.')).toBeVisible();
+    await expect(actions(page).locator('[data-status-done]')).toBeFocused();
 });
 
 test('@ui admin status: a refused resume shows the API error in the dialog and keeps the reason', async ({ page }) => {
@@ -65,7 +86,8 @@ test('@ui admin status: a cancelled project offers no actions', async ({ page })
     await stubPoll(page, { status: 'CANCELLED' });
     await page.goto('/dev/admin-project');
     await expect(page.locator('[data-overview-status]')).toHaveAttribute('data-status', 'CANCELLED', { timeout: 15_000 });
-    await expect(actions(page)).toHaveCount(0);
+    await expect(actions(page).getByRole('button')).toHaveCount(0);
+    await expect(actions(page).getByText('No actions available.')).toBeVisible();
 });
 
 test('@ui admin status: the open dialog has no axe violations', async ({ page }) => {

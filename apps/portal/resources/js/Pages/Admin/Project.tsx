@@ -1,6 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { Images } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { AllowanceMeter } from '@/Components/ui/AllowanceMeter';
 import { Button } from '@/Components/ui/Button';
@@ -301,7 +301,11 @@ const ACTION_COPY: Record<StatusAction, { trigger: string; title: string; descri
 function StatusActions({ projectId, status, onDone }: { projectId: string; status: string; onDone: () => void }) {
     const actions = statusActions(status);
     const [done, setDone] = useState<string | null>(null);
-    if (actions.length === 0) return null;
+    const doneRef = useRef<HTMLDivElement>(null);
+    // The pressed button unmounts when the status changes: keep focus on a stable target (re-run when the status lands).
+    useEffect(() => {
+        if (done) doneRef.current?.focus();
+    }, [done, status]);
     return (
         <Panel title="Actions" level={2} id="status-actions">
             <div className="flex flex-col gap-2">
@@ -316,11 +320,14 @@ function StatusActions({ projectId, status, onDone }: { projectId: string; statu
                         }}
                     />
                 ))}
-                {done ? (
-                    <InlineAlert tone="success" announce>
-                        {done}
-                    </InlineAlert>
-                ) : null}
+                {actions.length === 0 ? <p className="text-sm text-fg-2">No actions available.</p> : null}
+                <div ref={doneRef} tabIndex={-1} className="outline-none focus-visible:outline-2" data-status-done>
+                    {done ? (
+                        <InlineAlert tone="success" announce>
+                            {done}
+                        </InlineAlert>
+                    ) : null}
+                </div>
             </div>
         </Panel>
     );

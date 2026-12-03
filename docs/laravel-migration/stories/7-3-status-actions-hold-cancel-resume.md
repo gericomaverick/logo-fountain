@@ -38,3 +38,5 @@ This record, `sprint-status.yaml`, inventory D-03, ledger row 21, handoff.
 
 ## Open items
 - Re-run the 6 audit-dependent D-03 parity tests when story 7.10 adds `GET /api/admin/projects/{id}/audit` and the Audit screen. Then D-03 can be marked Verified.
+- `Db::guardedProjectUpdate` compares `updated_at` at second resolution; two status writes within one second rely on the `version` guard, not the timestamp.
+- `FLOW_STATES` in `resources/js/lib/admin-project.ts` is a client-side copy of `App\Domain\ProjectState`; the server stays the authority (409 INVALID_HOLD_RESUME). Keep the two in step.

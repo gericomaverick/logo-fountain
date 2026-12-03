@@ -68,5 +68,6 @@ it('lets exactly one of two parallel holds win', function () {
 
     expect(array_filter($children, fn (array $c) => $c['won']))->toHaveCount(1)
         ->and(DB::table('projects')->where('id', $project->id)->value('status'))->toBe('ON_HOLD')
+        ->and((int) DB::table('projects')->where('id', $project->id)->value('version'))->toBe(1)
         ->and(DB::table('audit_events')->where('project_id', $project->id)->where('type', 'state_changed')->count())->toBe(1);
 })->group('pg-race');
