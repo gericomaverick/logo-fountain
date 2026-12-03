@@ -111,7 +111,7 @@ Requirement series → code: A → `Actions/Auth`, middleware, `Support/RateLimi
 - `ON DELETE RESTRICT` raises SQLSTATE `23001` (restrict_violation), not `23503` (2.1).
 - `migrate:fresh` drops tables but not functions: raw-SQL functions use `CREATE OR REPLACE` and `down()` drops them (2.1).
 - `docker/postgres/01-roles.sh` runs only on a fresh volume: after changing it, `docker compose down -v` (2.1).
-- Screens render inside `Layouts/CustomerShell` or `Layouts/AdminShell`. URL-routed section tabs use `TabNav` (a `<nav>` with `aria-current="page"`); `Tabs` is only for in-page panels (1.9).
+- Screens render inside `Layouts/CustomerShell` or `Layouts/AdminShell`. URL-routed section tabs use `TabNav` (a `<nav>` with `aria-current="page"`); `Tabs` is only for in-page panels (1.9). `AdminShell`'s `project.hrefs` is partial: pass an href only for a section whose screen exists, so no tab links to a missing page (7.2).
 - Screen specs call `expectOnePrimaryPerView(page)` (`tests/browser/support/views.ts`); "one primary button per view" is checked in the browser, not linted (1.9).
 - Every axe run first waits for finite CSS animations to end (`settleAnimations`), or a fading dialog reads as low contrast on slow CI machines (1.9 CI).
 - An extended accessible name uses an `aria-label` that starts with the visible text (a hidden suffix span adds a stray space) (1.9).

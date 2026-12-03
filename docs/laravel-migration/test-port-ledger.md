@@ -25,9 +25,9 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 17 | `src/app/api/admin/projects/[id]/reset/route.test.ts` | 4 | D-15 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 18 | `src/app/api/admin/projects/[id]/revision-requests/[rid]/delivered/route.test.ts` | 4 | D-09 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 19 | `src/app/api/admin/projects/[id]/revision-requests/route.test.ts` | 3 | D-08 | Pest feature (HTTP) + L4 parity contract | | Not started |
-| 20 | `src/app/api/admin/projects/[id]/route.test.ts` | 4 | D-02 | Pest feature (HTTP) + L4 parity contract | | Not started |
+| 20 | `src/app/api/admin/projects/[id]/route.test.ts` | 4 | D-02 | Pest feature (HTTP) + L4 parity contract | tests/Feature/AdminProjectApiTest.php; parity admin-projects.spec.ts "D-02 project snapshot" (passes on Laravel) | Ported, story 7.2 (Next side not re-run) |
 | 21 | `src/app/api/admin/projects/[id]/status/route.test.ts` | 6 | D-03 | Pest feature (HTTP) + L4 parity contract | | Not started |
-| 22 | `src/app/api/admin/projects/route.test.ts` | 4 | D-01 | Pest feature (HTTP) + L4 parity contract | tests/Feature/AdminQueueApiTest.php; parity admin-projects.spec.ts (3 D-01 tests, pass on Laravel) | Partial, story 7.1 (API half only; UI/J12 pending 7.2) |
+| 22 | `src/app/api/admin/projects/route.test.ts` | 4 | D-01 | Pest feature (HTTP) + L4 parity contract | tests/Feature/AdminQueueApiTest.php; parity admin-projects.spec.ts (3 D-01 tests, pass on Laravel) | Partial, story 7.1 (UI built; J12 passes on Laravel after 7.2) |
 | 23 | `src/app/api/auth/forgot-password/route.test.ts` | 3 | A-07 | Pest feature (HTTP) + L4 parity contract | | Ported (story 4.4, request half) |
 | 24 | `src/app/api/auth/login/route.test.ts` | 10 | A-01 | Pest feature (HTTP) + L4 parity contract | `tests/Feature/Auth/LoginTest.php`, `LoginRateLimitTest.php`, `LoginTimingTest.php` (story 4.3) | **Ported** (L4 parity contract not run by this story) |
 | 25 | `src/app/api/auth/logout/route.test.ts` | 2 | A-02 | Pest feature (HTTP) + L4 parity contract | `tests/Feature/Auth/LogoutTest.php` (story 4.7) | Ported (L4 not run) |
@@ -68,7 +68,7 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 60 | `src/components/header-nav.test.ts` | 4 | A-02,C-19 | Keep TS (UI) | | Not started |
 | 61 | `src/lib/__tests__/safe-performance-measure.test.ts` | 3 | C-19 | Keep TS (UI) | | Not started |
 | 62 | `src/lib/admin-audit.test.ts` | 3 | D-16 | Keep TS (UI) | | Not started |
-| 63 | `src/lib/admin-dashboard.test.ts` | 4 | D-01 | Keep TS (UI) + Pest for controller sort | API half: AdminQueueApiTest | Partial, story 7.1 (J12 pending 7.2; sort: AdminQueueApiTest; filter/chips: tests/js/admin-queue.test.ts + tests/browser/admin-queue.spec.ts) |
+| 63 | `src/lib/admin-dashboard.test.ts` | 4 | D-01 | Keep TS (UI) + Pest for controller sort | API half: AdminQueueApiTest | Partial, story 7.1 (J12 passes on Laravel after 7.2; sort: AdminQueueApiTest; filter/chips: tests/js/admin-queue.test.ts + tests/browser/admin-queue.spec.ts) |
 | 64 | `src/lib/admin-final-publication.test.ts` | 6 | D-11,D-12 | Keep TS (UI) | | Not started |
 | 65 | `src/lib/admin-override-inputs.test.ts` | 2 | D-14 | Keep TS (UI) | | Not started |
 | 66 | `src/lib/auth.postgres.integration.test.ts` | 12 | A-01…A-11 | L3 Pest real-PG (1:1) | `tests/Concurrency/AdminFlagTriggerTest.php`, `RuntimeRoleTest.php` (last test, runtime half: can't promote, can't read bootstrap state); `CredentialRaceTest.php`, `AuthProofsTest.php` (story 4.2: cases 4, 5, 6) | **Partly ported** (story 2.1; 4.2 cases 4-6 (rollback seam in 4.6); 4.3 case 11 (login: `LoginTest`); 4.5 case 3 (`MagicLinkSingleUseTest`); 4.6 case 7 (`ResetRollbackTest`); the bootstrap-CLI half → 4.9a, the rest with the auth stories) |
