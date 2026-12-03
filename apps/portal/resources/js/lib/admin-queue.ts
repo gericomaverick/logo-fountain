@@ -19,6 +19,7 @@ export type QueueItem = {
     stuckReason: string | null;
     chips: QueueChip[];
     href: string;
+    latestActivityAt: string | null;
 };
 
 export type QueueSectionKey = 'needs-action' | 'in-progress' | 'delivered';
@@ -50,8 +51,37 @@ export function parseQueue(body: unknown): QueueData | null {
     return { sections, counts, unreadMessages: typeof b['unreadMessages'] === 'number' ? b['unreadMessages'] : 0 };
 }
 
-export function itemTitle(item: Pick<QueueItem, 'name'>): string {
-    return item.name ?? 'Untitled project';
+/** Next's admin title (lib/project-display-name.ts): brand, a dot, then # and the first 8 characters of the id; or "Project" and the same. */
+export function itemTitle(item: Pick<QueueItem, 'name' | 'id'>): string {
+    const shortId = item.id.slice(0, 8);
+    const brand = item.name?.trim() ?? '';
+    return brand ? `${brand} · #${shortId}` : `Project #${shortId}`;
+}
+
+/** Client name, then the primary contact as "name (email)", or the email alone when the two are equal (Next page.tsx:170). */
+export function clientLine(item: Pick<QueueItem, 'clientName' | 'clientContact'>): string {
+    const parts = [item.clientName ?? 'Unknown client'];
+    const c = item.clientContact;
+    if (c) parts.push(c.name === c.email ? c.email : `${c.name} (${c.email})`);
+    return parts.join(' · ');
+}
+
+/** Next's relativeTime (components/ui.tsx:92). */
+export function relativeTime(date: Date, now: Date = new Date()): string {
+    const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
+    const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [
+        ['year', 31_536_000],
+        ['month', 2_592_000],
+        ['week', 604_800],
+        ['day', 86_400],
+        ['hour', 3_600],
+        ['minute', 60],
+    ];
+    const fmt = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+    for (const [unit, size] of steps) {
+        if (Math.abs(seconds) >= size) return fmt.format(Math.round(seconds / size), unit);
+    }
+    return 'just now';
 }
 
 /** Case-insensitive match on title, client name, client email and package. Empty query matches everything. */
@@ -61,7 +91,7 @@ export function matchesSearch(item: QueueItem, query: string): boolean {
     return [item.name, item.clientName, item.clientContact?.name, item.clientContact?.email, item.packageCode].some((v) => (v ?? '').toLowerCase().includes(q));
 }
 
-/** `status` is a raw project status (the API's `status`), or 'all'. */
+/** `status` is the API's display `status` (not `overviewStatus`, which the row label shows), or 'all'. */
 export function filterQueue(data: QueueData, query: string, status: string): QueueData {
     const sections = {} as Record<QueueSectionKey, QueueItem[]>;
     for (const { key } of SECTION_ORDER) {
@@ -90,8 +120,10 @@ export const STATUS_FILTER: ReadonlyArray<{ value: string; label: string }> = [
     { value: 'REFUNDED', label: 'Refunded' },
 ];
 
+/** Next's getProjectStatusLabel: the eleven states plus the overview-only APPROVED. */
 export function statusLabel(status: string): string {
-    return STATUS_FILTER.find((s) => s.value === status)?.label ?? status;
+    if (status === 'APPROVED') return 'Approved';
+    return STATUS_FILTER.find((s) => s.value === status && s.value !== 'all')?.label ?? status;
 }
 
 /** The reason chip's text. Never colour alone. */

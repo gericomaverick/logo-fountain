@@ -13,9 +13,11 @@ import { Skeleton } from '@/Components/ui/Skeleton';
 import { AdminShell } from '@/Layouts/AdminShell';
 import {
     chipLabel,
+    clientLine,
     filterQueue,
     itemTitle,
     parseQueue,
+    relativeTime,
     SECTION_ORDER,
     STATUS_FILTER,
     statusLabel,
@@ -83,13 +85,13 @@ export default function Queue({ user }: Props) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h1 className="text-2xl font-semibold text-fg">Queue</h1>
                 {top ? (
-                    <Button variant="primary" onClick={() => router.visit(top.href)}>
+                    <Link href={top.href} variant="standalone">
                         Open the top item
-                    </Button>
+                    </Link>
                 ) : null}
             </div>
             {failed ? (
-                <InlineAlert tone="danger" title="The queue didn't load" announce action={<Button onClick={refresh}>Try again</Button>}>
+                <InlineAlert tone="danger" title="The queue didn't load" announce action={<Button loading={loading} loadingLabel="Trying…" onClick={refresh}>Try again</Button>}>
                     Check your connection and try again.
                 </InlineAlert>
             ) : null}
@@ -155,8 +157,17 @@ function Row({ item }: { item: QueueItem }) {
                 {itemTitle(item)}
             </Link>
             <p className="text-sm text-fg-2">
-                {[item.clientName ?? item.clientContact?.name, PACKAGE(item.packageCode), statusLabel(item.overviewStatus)].filter(Boolean).join(' · ')}
+                {[PACKAGE(item.packageCode), statusLabel(item.overviewStatus)].join(' · ')}
             </p>
+            <p className="text-sm text-fg-2" data-client>
+                {clientLine(item)}
+                {item.clientName === null ? <span className="text-warning"> · client record missing (deleted after the project was created)</span> : null}
+            </p>
+            {item.latestActivityAt ? (
+                <time className="text-sm text-fg-3" dateTime={item.latestActivityAt} title={new Date(item.latestActivityAt).toLocaleString('en-GB')}>
+                    {relativeTime(new Date(item.latestActivityAt))}
+                </time>
+            ) : null}
             {item.chips.length > 0 ? (
                 <ul aria-label="Why it's here" className="flex flex-wrap gap-2">
                     {item.chips.map((c) => (
@@ -166,7 +177,7 @@ function Row({ item }: { item: QueueItem }) {
                     ))}
                 </ul>
             ) : null}
-            {item.stuckReason ? <p className="text-sm text-fg-2">{item.stuckReason}</p> : null}
+            {item.stuckReason ? <p className="text-sm text-fg-2" data-stuck-reason>{item.stuckReason}</p> : null}
         </li>
     );
 }

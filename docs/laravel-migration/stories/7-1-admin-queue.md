@@ -1,6 +1,6 @@
 # Story 7.1: Admin queue (D-01, FR35)
 
-Status: done (API and UI halves). Parity J12 not run (see UI half).
+Status: in-progress. UI built; J12 pending 7.2 `openProject`. On Laravel (stack run 2026-12-03) J12 passes through the `admin.queue()` order/section/reason assertions and stops at `admin.openProject` (story 7.2).
 
 ## API half (done)
 - `GET /api/admin/projects` (`routes/admin.php`, middleware `web` + `admin`): 401 `UNAUTHORIZED`, 403 `FORBIDDEN` (`nextStep: Use an admin account.`).

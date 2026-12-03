@@ -29,7 +29,7 @@ export function createAdmin(page: Page): AdminPages {
             pendingFeedback: feedback ? Number.parseInt(feedback.text, 10) : 0,
             newMessages: chips.some((c) => c.kind === "messages"),
             newConcepts: chips.some((c) => c.kind === "concepts"),
-            stuckReason: chips.some((c) => c.kind === "stuck") ? ((await li.locator("p").last().innerText()).trim() || null) : null,
+            stuckReason: chips.some((c) => c.kind === "stuck") ? ((await li.locator("[data-stuck-reason]").first().innerText().catch(() => "")).trim() || null) : null,
           });
         }
       }

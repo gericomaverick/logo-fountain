@@ -35,7 +35,7 @@ test('@ui admin queue: sections, reason chips, unread and one link per row', asy
     await expect(page.getByRole('heading', { level: 1, name: 'Queue' })).toBeVisible({ timeout: 15_000 });
     const needs = page.getByRole('region', { name: /^Needs action/ });
     await expect(needs.getByRole('link')).toHaveCount(2);
-    await expect(needs.getByRole('link', { name: 'Northvale Coffee' })).toHaveAttribute('href', `/admin/projects/${A}/concepts#pending-feedback`);
+    await expect(needs.getByRole('link', { name: /^Northvale Coffee · #/ })).toHaveAttribute('href', `/admin/projects/${A}/concepts#pending-feedback`);
     await expect(needs.getByText('2 pending feedback')).toBeVisible();
     await expect(needs.getByText('New message')).toBeVisible();
     await expect(needs.getByText('Stuck order')).toBeVisible();
@@ -53,7 +53,7 @@ test('@ui admin queue: Open the top item goes to the first row needing action', 
         return route.fulfill({ status: 302, headers: { location: '/dev/admin' } });
     });
     await page.goto('/dev/admin');
-    await page.getByRole('button', { name: 'Open the top item' }).click();
+    await page.getByRole('link', { name: 'Open the top item' }).click();
     await expect.poll(() => requested).toEqual([`/admin/projects/${A}/concepts`]);
 });
 
@@ -77,7 +77,7 @@ test('@ui admin queue: empty queue', async ({ page }) => {
     await stub(page, EMPTY);
     await page.goto('/dev/admin');
     await expect(page.getByRole('heading', { level: 2, name: 'The queue is empty' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('button', { name: 'Open the top item' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Open the top item' })).toHaveCount(0);
 });
 
 test('@ui admin queue: a failed load says so and Try again recovers', async ({ page }) => {
