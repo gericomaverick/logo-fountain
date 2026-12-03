@@ -117,4 +117,16 @@ final class ErrorCodes
     public const WEAK_PASSWORD = 'WEAK_PASSWORD';
 
     public const SESSION_VERIFICATION_UNAVAILABLE = 'SESSION_VERIFICATION_UNAVAILABLE';
+
+    /** Story 7.3 (D-03, `admin/projects/[id]/status/route.ts`). */
+    public const DOMAIN_ACTION_REQUIRED = 'DOMAIN_ACTION_REQUIRED';
+
+    public const INVALID_HOLD_RESUME = 'INVALID_HOLD_RESUME';
+
+    /** 409: the serializable transaction could not commit (Prisma P2034/P2028 in Next). */
+    public const LIFECYCLE_CONFLICT = 'LIFECYCLE_CONFLICT';
+
+    public const MISSING_STATUS = 'MISSING_STATUS';
+
+    public const REASON_REQUIRED = 'REASON_REQUIRED';
 }

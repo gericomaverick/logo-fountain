@@ -3,6 +3,7 @@
 // Story 2.4: one child process of an L3 race test (started in parallel by Tests\Support\RaceChildren).
 // argv: <mode> <startAt unix time, float> <mode args...>. Prints one JSON line; exits non-zero on any other error.
 
+use App\Actions\Admin\ChangeProjectStatus;
 use App\Actions\Approval\ApproveConcept;
 use App\Actions\Auth\ChangePassword;
 use App\Actions\Auth\ConfirmMagicLink;
@@ -223,6 +224,18 @@ $out = match ($mode) {
         [$projectId, $userId, $conceptId] = $args;
         try {
             (new ApproveConcept)(Project::query()->findOrFail($projectId), $userId, $conceptId);
+
+            return ['won' => true];
+        } catch (ApiException $e) {
+            return ['won' => false, 'code' => $e->errorCode];
+        }
+    })(),
+
+    // Story 7.3: one admin status change (hold, cancel or resume). args: <projectId> <actorId> <status> <reason>
+    'status' => (function () use ($args): array {
+        [$projectId, $actorId, $status, $reason] = $args;
+        try {
+            (new ChangeProjectStatus)($projectId, $actorId, $status, $reason);
 
             return ['won' => true];
         } catch (ApiException $e) {

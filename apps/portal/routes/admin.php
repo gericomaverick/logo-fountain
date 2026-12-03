@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Admin\ProjectListController;
 use App\Http\Controllers\Api\Admin\ProjectShowController;
+use App\Http\Controllers\Api\Admin\ProjectStatusController;
 use Illuminate\Support\Facades\Route;
 
 // Epic 7 (admin). Signed in and admin: 401 without a session, 403 for a non-admin (`RequireAdmin`).
@@ -9,3 +10,6 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['web', 'admin'])->get('/api/admin/projects', ProjectListController::class)->name('admin.projects.index');
 // Story 7.2 (D-02): one project's snapshot (Next's getProjectSnapshot body), polled by the workspace every 2 s.
 Route::middleware(['web', 'admin'])->get('/api/admin/projects/{id}', ProjectShowController::class)->name('admin.projects.show');
+
+// Story 7.3 (D-03, X-07): hold, cancel or resume with a reason. The origin guard is global (RequireCanonicalOrigin).
+Route::middleware(['web', 'admin'])->post('/api/admin/projects/{id}/status', ProjectStatusController::class)->name('admin.projects.status');
