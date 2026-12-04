@@ -16,6 +16,7 @@ use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Support\MailFixtures;
 use Tests\Support\SessionRows;
 use Tests\Support\StorageTestClient as T;
@@ -214,4 +215,19 @@ it('is admin only: a client gets 403 on GET and POST', function () {
     $this->getJson("/api/admin/projects/{$project->id}/concepts")->assertForbidden();
     acPost($project, ['file' => acFile(), 'requestKey' => acKey()])->assertForbidden();
     expect($GLOBALS['acStorage'])->toBe([]);
+});
+
+it('renders the Concepts manager page for an admin, titled by brand; 404 for an unknown or malformed id', function () {
+    [$project] = acProject();
+    $this->get("/admin/projects/{$project->id}/concepts")->assertOk()->assertInertia(fn (Assert $page) => $page->component('Admin/Concepts')
+        ->where('projectId', $project->id)->where('title', 'Project #'.substr($project->id, 0, 8))->has('user.name')->missing('concepts'));
+    $this->get('/admin/projects/00000000-0000-4000-8000-0000000000ff/concepts')->assertNotFound();
+    $this->get('/admin/projects/nope/concepts')->assertNotFound();
+});
+
+it('forbids the Concepts manager page to a client and redirects a signed-out visitor', function () {
+    $project = Project::factory()->create(['status' => 'IN_DESIGN']);
+    $this->get("/admin/projects/{$project->id}/concepts")->assertRedirect();
+    acSignIn(ClientMembership::factory()->create(['client_id' => $project->client_id, 'role' => 'owner'])->profile->user);
+    $this->get("/admin/projects/{$project->id}/concepts")->assertForbidden();
 });

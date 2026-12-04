@@ -15,7 +15,7 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 7 | `src/app/api/admin/projects/[id]/audit/route.test.ts` | 3 | D-16 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 8 | `src/app/api/admin/projects/[id]/concepts/[conceptId]/publish/route.test.ts` | 5 | D-06 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 9 | `src/app/api/admin/projects/[id]/concepts/[conceptId]/route.test.ts` | 8 | D-07 | Pest feature (HTTP) + L4 parity contract | | Not started |
-| 10 | `src/app/api/admin/projects/[id]/concepts/route.test.ts` | 15 | D-05,X-13 | Pest feature (HTTP) + L4 parity contract | | Not started |
+| 10 | `src/app/api/admin/projects/[id]/concepts/route.test.ts` | 15 | D-05,X-13 | Pest feature (HTTP) + L4 parity contract | New-upload cases: tests/Feature/AdminConceptsApiTest.php, tests/Concurrency/ConceptUploadRaceTest.php; replace/revision cases wait on 7.5b/7.5c | Partly ported, story 7.5a (new upload) |
 | 11 | `src/app/api/admin/projects/[id]/entitlements/reset/route.test.ts` | 2 | D-14 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 12 | `src/app/api/admin/projects/[id]/entitlements/route.test.ts` | 6 | D-14 | Pest feature (HTTP) + L4 parity contract | | Not started |
 | 13 | `src/app/api/admin/projects/[id]/finals/download/route.test.ts` | 6 | D-13 | Pest feature (HTTP) + L4 parity contract | | Not started |
@@ -62,7 +62,7 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 54 | `src/app/project/[id]/brief/editor-focus.test.ts` | 2 | C-05 | Keep TS (UI) | | Not started |
 | 55 | `src/components/allowances.test.ts` | 5 | C-03 | Keep TS (UI) | | Not started |
 | 56 | `src/components/auth-shell.test.ts` | 1 | A-01 | Keep TS (UI) | | Not started |
-| 57 | `src/components/brief-document.test.ts` | 2 | D-04 | Keep TS (UI) | BriefDocument is the shared customer component (stories 6.5/6.6); admin page reuses it, covered by tests/Feature/AdminProjectBriefPageTest.php + tests/browser/admin-brief.spec.ts | Ported, story 7.4 |
+| 57 | `src/components/brief-document.test.ts` | 2 | D-04 | Keep TS (UI) | BriefDocument is the shared customer component (stories 6.5/6.6); admin page reuses it, covered by tests/Feature/AdminProjectBriefPageTest.php + tests/browser/admin-brief.spec.ts | Reuse only (no new port): story 7.4 reuses the 6.5/6.6 component and its tests |
 | 58 | `src/components/brief-field-input.test.ts` | 3 | C-05 | Keep TS (UI) | | Not started |
 | 59 | `src/components/brief-progress.test.ts` | 2 | C-05 | Keep TS (UI) | | Not started |
 | 60 | `src/components/header-nav.test.ts` | 4 | A-02,C-19 | Keep TS (UI) | | Not started |

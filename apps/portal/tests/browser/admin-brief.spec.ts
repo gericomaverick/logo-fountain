@@ -10,6 +10,11 @@ test('@ui admin brief: sections, fields, version and date', async ({ page }) => 
     await expect(page.getByText('Northvale Coffee', { exact: true })).toBeVisible();
     await expect(page.getByText('Coffee roastery')).toBeVisible();
     await expect(page.getByText('Small-batch beans.')).toBeVisible();
+    // All 16 brief keys render, by section (the fixture sends every key, some empty).
+    await expect(page.locator('dt')).toHaveCount(16);
+    for (const name of ['Brand foundations', 'Audience & objectives', 'Creative direction', 'Practical context']) {
+        await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    }
     await expect(page.getByRole('navigation', { name: 'Project sections' }).getByRole('link', { name: 'Brief' })).toHaveAttribute('aria-current', 'page');
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(results.violations).toEqual([]);

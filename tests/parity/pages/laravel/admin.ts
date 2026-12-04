@@ -1,7 +1,7 @@
 // Laravel admin page objects: typed stubs until the Epic 7 screens exist. Each throws naming the story that
 // builds the screen (epics.md Epic 7). Accessible locators first; data-testid is allowed here (pages/README.md).
 import type { Page } from "@playwright/test";
-import type { AdminAllowance, AdminPages, AdminQueueRow, AdminQueueSection } from "../admin";
+import type { AdminAllowance, AdminConcept, AdminPages, AdminQueueRow, AdminQueueSection } from "../admin";
 import type { ProjectStatus } from "../index";
 
 const SECTIONS: Record<string, AdminQueueSection> = { "Needs action": "needs-action", "In progress": "in-progress", Done: "done" };
@@ -11,6 +11,29 @@ const todo = (what: string, story: string) => (): never => {
 };
 
 export function createAdmin(page: Page): AdminPages {
+  const projectId = () => {
+    const id = page.url().match(/\/admin\/projects\/([0-9a-f-]{36})/i)?.[1];
+    if (!id) throw new Error(`no admin project is open (at ${page.url()})`);
+    return id;
+  };
+  // Story 7.5a: /admin/projects/{id}/concepts loads its list from the API on mount (and POSTs read-state "concepts",
+  // as Next's page does); wait for that GET and for every listed concept to render before reading.
+  const openConcepts = async (id: string) => {
+    const api = `/api/admin/projects/${id}/concepts`;
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === api),
+      page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/api/projects/${id}/read-state`),
+      page.goto(`/admin/projects/${id}/concepts`),
+    ]);
+    const body = await res.json().catch(() => null);
+    if (!res.ok()) throw new Error(`concepts list for ${id}: HTTP ${res.status()}`);
+    await page.getByRole("heading", { level: 1, name: "Concepts manager" }).waitFor();
+    const want: number = body?.concepts?.length ?? 0;
+    for (let i = 0; (await page.locator("[data-concept-number]").count()) !== want; i++) {
+      if (i > 100) throw new Error(`concepts list for ${id}: the API listed ${want}, the page shows another count`);
+      await page.waitForTimeout(100);
+    }
+  };
   return {
     // Story 7.1: /admin loads the queue from the API; each row is one link (href /admin/projects/{id}...) with text chips.
     async queue() {
@@ -37,16 +60,18 @@ export function createAdmin(page: Page): AdminPages {
       return rows;
     },
     // Story 7.2: the workspace overview is /admin/projects/{id}. Only Overview exists so far; "files" is the overview in Next too.
-    // "messages" / "concepts": Next's admin Messages and Concepts pages POST read-state for that area on load
-    // (apps/web/src/app/admin/projects/[id]/messages/page.tsx:59). SIMULATED: no Laravel Messages/Concepts screen exists yet,
+    // "concepts" (story 7.5a): the real Concepts manager, whose load POSTs read-state "concepts" as Next's does.
+    // "messages": Next's admin Messages page POSTs read-state for that area on load
+    // (apps/web/src/app/admin/projects/[id]/messages/page.tsx:59). SIMULATED: no Laravel Messages screen exists yet,
     // so this page object makes that call itself from the signed-in page and J12's "opening messages clears the unread
-    // reason" check passes whatever any screen does. Story 7.10 (Messages) and story 7.5a (Concepts) must replace this
-    // fetch with navigation to their real screen and re-run J12 (recorded in inventory D-01/D-02 and sprint-status).
+    // reason" check passes whatever any screen does. Story 7.10 (Messages) must replace this fetch with navigation to
+    // its real screen and re-run J12 (recorded in inventory D-01/D-02 and sprint-status).
     async openProject(id, section = "overview") {
       if (section === "brief" || section === "audit") todo(`openProject(${section})`, section === "brief" ? "7.4" : "7.10")();
+      if (section === "concepts") return openConcepts(id);
       await page.goto(`/admin/projects/${id}`);
       await page.getByRole("heading", { level: 1 }).waitFor();
-      if (section === "messages" || section === "concepts") {
+      if (section === "messages") {
         const status = await page.evaluate(async ({ id, area }) => {
           const res = await fetch(`/api/projects/${id}/read-state`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, credentials: "same-origin", body: JSON.stringify({ area }) });
           return res.status;
@@ -85,8 +110,61 @@ export function createAdmin(page: Page): AdminPages {
       await page.keyboard.press("Escape");
       return { done: false, message };
     },
-    uploadConcept: todo("uploadConcept", "7.5a"),
-    concepts: todo("concepts", "7.5a"),
+    // Story 7.5a: always from a freshly opened Concepts manager, like Next's page object: the request key lives in
+    // sessionStorage (resources/js/lib/concept-upload-key.ts), so a retry after a lost answer re-sends the same key.
+    async uploadConcept(file, options = {}) {
+      const id = projectId();
+      await openConcepts(id);
+      const form = page.getByRole("form", { name: "Upload concept" });
+      await form.locator('input[type="file"]').setInputFiles(file); // the dropzone's input is hidden; its button opens it
+      if (options.notes !== undefined) await form.getByRole("textbox", { name: /^Notes/ }).fill(options.notes);
+      const url = `/api/admin/projects/${id}/concepts`;
+      const submit = form.getByRole("button", { name: "Upload concept" });
+      if (options.loseResponse) {
+        let processed!: () => void;
+        const done = new Promise<void>((resolve) => { processed = resolve; });
+        await page.route((u) => u.pathname === url, async (route) => {
+          if (route.request().method() !== "POST") return route.continue();
+          await route.fetch(); // the app gets and commits the upload…
+          await route.abort("connectionreset"); // …but its answer never reaches the browser
+          processed();
+        }, { times: 1 });
+        await submit.click();
+        await done;
+        await page.unroute((u) => u.pathname === url);
+        return { outcome: "unconfirmed" };
+      }
+      // A success refreshes the list (GET); wait for it too, so no request of this page is in flight when the next step navigates.
+      const refreshed = page.waitForResponse((r) => r.request().method() === "GET" && new URL(r.url()).pathname === url);
+      refreshed.catch(() => undefined);
+      const [res] = await Promise.all([
+        page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === url),
+        submit.click(),
+      ]);
+      const body = await res.json().catch(() => null);
+      if (res.ok()) await refreshed;
+      if (!res.ok()) {
+        // The form's danger alert shows exactly error.message (not the dropzone's own role=alert).
+        const message: string = body?.error?.message ?? `HTTP ${res.status()}`;
+        await form.getByText(message, { exact: true }).waitFor();
+        return { outcome: "refused", message };
+      }
+      const notice = form.getByText(/^Concept #\d+ uploaded and published\.$/);
+      await notice.waitFor();
+      const number = Number((await notice.innerText()).match(/#(\d+)/)?.[1]);
+      if (number !== body?.concept?.number) throw new Error(`upload notice says #${number}, the app answered ${JSON.stringify(body)}`);
+      return { outcome: "published", conceptNumber: number };
+    },
+    // Each gallery card carries data-concept-number / -version / -status (the raw status) on its note.
+    async concepts() {
+      await openConcepts(projectId());
+      const out: AdminConcept[] = await page.locator("[data-concept-number]").evaluateAll((els) => els.map((e) => ({
+        number: Number(e.getAttribute("data-concept-number")),
+        version: Number(e.getAttribute("data-concept-version")),
+        status: e.getAttribute("data-concept-status") as AdminConcept["status"],
+      })));
+      return out.sort((a, b) => a.number - b.number);
+    },
     deleteConcept: todo("deleteConcept", "7.6"),
     uploadFinals: todo("uploadFinals", "7.8a"),
     downloadFinals: todo("downloadFinals", "7.8b"),

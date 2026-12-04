@@ -100,7 +100,7 @@ try {
   // web pulls in app → init (.env, composer, migrations) → postgres. The worker sends every queued mail (admin
   // new-project, checkout resend links); without it those mails never leave the queue (found via DV-6, 2026-11-23).
   // parity-marker races the first postgres start (exit 2 on a cold volume); a second `up` finds it ready.
-  try { docker(["up", "-d", "web", "worker"]); } catch { docker(["up", "-d", "web", "worker"]); }
+  try { docker(["up", "-d", "web", "worker", "seaweedfs"]); } catch { docker(["up", "-d", "web", "worker", "seaweedfs"]); }
   await waitFor(`${BASE}/up`, 300_000);
   // The portal stack answers through nginx. Anything else on this port (another project's `php artisan serve` on
   // 127.0.0.1:8000 answered every request with its own 404, 2026-11-28, story 6.10) is not this stack: stop here.
