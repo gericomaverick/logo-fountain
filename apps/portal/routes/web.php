@@ -3,6 +3,7 @@
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\AccountController;
 use App\Http\Controllers\Pages\AdminProjectBriefPageController;
+use App\Http\Controllers\Pages\AdminProjectConceptsPageController;
 use App\Http\Controllers\Pages\AdminProjectPageController;
 use App\Http\Controllers\Pages\AdminQueuePageController;
 use App\Http\Controllers\Pages\DashboardController;
@@ -55,6 +56,7 @@ Route::get('/project/{id}/files', [ProjectFilesController::class, 'show'])->midd
 Route::get('/admin', AdminQueuePageController::class)->middleware('admin')->name('admin.queue');
 Route::get('/admin/projects/{id}', AdminProjectPageController::class)->middleware('admin')->name('admin.project');
 Route::get('/admin/projects/{id}/brief', AdminProjectBriefPageController::class)->middleware('admin')->name('admin.project.brief');
+Route::get('/admin/projects/{id}/concepts', AdminProjectConceptsPageController::class)->middleware('admin')->name('admin.project.concepts');
 Route::get('/account', [AccountController::class, 'account'])->middleware('auth.verified')->name('account');
 Route::get('/invoices', [AccountController::class, 'invoices'])->middleware('auth.verified')->name('account.invoices');
 

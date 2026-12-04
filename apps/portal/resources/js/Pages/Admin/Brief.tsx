@@ -26,7 +26,7 @@ export default function AdminBrief({ projectId, latestBrief, user }: Props) {
     };
 
     return (
-        <AdminShell area="queue" areaHrefs={{ queue: '/admin', health: '/admin/health' }} userMenu={userMenu} project={{ name: title, current: 'brief', hrefs: { overview: base, brief: `${base}/brief` } }}>
+        <AdminShell area="queue" areaHrefs={{ queue: '/admin', health: '/admin/health' }} userMenu={userMenu} project={{ name: title, current: 'brief', hrefs: { overview: base, concepts: `${base}/concepts`, brief: `${base}/brief` } }}>
             <Head title={`${title}: Brief`} />
             <h1 className="text-2xl font-semibold text-fg">Brief</h1>
             {latestBrief?.answers ? (

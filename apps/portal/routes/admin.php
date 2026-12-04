@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\ConceptsController;
 use App\Http\Controllers\Api\Admin\ProjectListController;
 use App\Http\Controllers\Api\Admin\ProjectShowController;
 use App\Http\Controllers\Api\Admin\ProjectStatusController;
@@ -13,3 +14,7 @@ Route::middleware(['web', 'admin'])->get('/api/admin/projects/{id}', ProjectShow
 
 // Story 7.3 (D-03, X-07): hold, cancel or resume with a reason. The origin guard is global (RequireCanonicalOrigin).
 Route::middleware(['web', 'admin'])->post('/api/admin/projects/{id}/status', ProjectStatusController::class)->name('admin.projects.status');
+
+// Story 7.5a (D-05, X-13, X-19): every concept with its signed image; upload a new concept (receipt, lock, N-04 once).
+Route::middleware(['web', 'admin'])->get('/api/admin/projects/{id}/concepts', [ConceptsController::class, 'index'])->name('admin.concepts.index');
+Route::middleware(['web', 'admin'])->post('/api/admin/projects/{id}/concepts', [ConceptsController::class, 'store'])->name('admin.concepts.store');

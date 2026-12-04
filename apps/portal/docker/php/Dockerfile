@@ -8,7 +8,9 @@ COPY --from=composer:2.11.2@sha256:919efe8e62179c71dfd31fad035fd671fe7454211c6b2
 ARG UID=1000
 ARG GID=1000
 RUN groupmod -o -g "${GID}" www-data && usermod -o -u "${UID}" -g "${GID}" www-data
-RUN printf "expose_php = Off\n" > /usr/local/etc/php/conf.d/zz-portal.ini
+# Story 7.5a: multipart uploads must reach the app's validators (concept images 10 MB, FILE_TOO_LARGE is theirs to say),
+# so PHP's limits match nginx's client_max_body_size (docker/nginx/default.conf), not the 2M/8M defaults.
+RUN printf "expose_php = Off\nupload_max_filesize = 100M\npost_max_size = 100M\n" > /usr/local/etc/php/conf.d/zz-portal.ini
 ENV COMPOSER_HOME=/tmp/composer
 WORKDIR /var/www/html
 USER www-data

@@ -118,3 +118,15 @@ export function approvalError(payload: unknown): string {
             return apiError(payload, 'We couldn’t approve this concept. Please try again.');
     }
 }
+
+/** Story 7.5a: the admin list's status and feedback line (Next concepts/page.tsx:42-47 labels; archived and approved also show on the card). */
+export function adminConceptLabel(status: string, pending: number): string {
+    const label = status === 'approved' ? 'Approved' : status === 'published' ? 'Published' : status === 'archived' ? 'Archived' : status;
+    return `${label} · ${pending > 0 ? `${pending} pending` : 'No pending feedback'}`;
+}
+
+/** Story 7.5a: Next's success line (concepts/page.tsx:122-124), from the upload's JSON answer. */
+export function uploadedNotice(body: unknown): string {
+    const n = Number((body as { concept?: { number?: unknown } } | null)?.concept?.number);
+    return `${Number.isFinite(n) && n > 0 ? `Concept #${n}` : 'Concept'} uploaded and published.`;
+}

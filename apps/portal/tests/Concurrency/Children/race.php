@@ -13,6 +13,7 @@ use App\Actions\Checkout\ClaimStripeEvent;
 use App\Actions\Checkout\CompleteFulfilmentSideEffects;
 use App\Actions\Checkout\FulfilsCheckout;
 use App\Actions\Checkout\ProcessStripeEvent;
+use App\Actions\Concepts\UploadConcept;
 use App\Actions\Finals\DownloadFinal;
 use App\Actions\Revisions\RequestRevision;
 use App\Exceptions\ApiException;
@@ -27,8 +28,11 @@ use App\Support\DatabaseRoles;
 use App\Support\Db;
 use App\Support\Locks;
 use App\Support\Storage\PrivateStorage;
+use App\Support\Uploads\PreparedUpload;
 use Aws\MockHandler;
+use Aws\Result;
 use Aws\S3\S3Client;
+use GuzzleHttp\Promise\Create;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Connection;
 use Illuminate\Http\Request;
@@ -238,6 +242,22 @@ $out = match ($mode) {
             (new ChangeProjectStatus)($projectId, $actorId, $status, $reason);
 
             return ['won' => true];
+        } catch (ApiException $e) {
+            return ['won' => false, 'code' => $e->errorCode];
+        }
+    })(),
+
+    // Story 7.5a (X-13, X-19): one admin concept upload through UploadConcept (storage is a mock S3 client that accepts every
+    // put). args: <projectId> <actorId> <requestKey> <imagePath> <notes>
+    'concept-upload' => (function () use ($args): array {
+        [$projectId, $actorId, $requestKey, $path, $notes] = $args;
+        $storage = new PrivateStorage(new S3Client(StorageTestClient::options(fn () => Create::promiseFor(new Result([])))), 'concepts-bkt', 'finals-bkt');
+        $file = new PreparedUpload($path, 'png', 'image/png', (int) filesize($path));
+        try {
+            $result = (new UploadConcept($storage))($projectId, $actorId, $requestKey,
+                ['uploadMode' => 'concept', 'conceptId' => null, 'conceptNumber' => null, 'notes' => $notes, 'assetNotes' => null], $file);
+
+            return ['won' => ! isset($result['replayed']) && ! isset($result['recovered']), 'replayed' => isset($result['replayed']) || isset($result['recovered']), 'number' => $result['concept']['number'] ?? null];
         } catch (ApiException $e) {
             return ['won' => false, 'code' => $e->errorCode];
         }
