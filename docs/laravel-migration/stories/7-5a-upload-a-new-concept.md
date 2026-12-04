@@ -27,11 +27,11 @@ D-05 upload half (`01-feature-inventory.md:90`), D-10 (`:95`), X-13 (`:144`), X-
 - `admin-concepts.spec.ts` stubs HTTP; the real flow is covered by parity J12/J14.
 
 ## Tests
-- Pest: `tests/Feature/AdminConceptsApiTest.php` (12), `tests/Concurrency/ConceptUploadRaceTest.php` (3, `pg-race`: same key → one concept/receipt/N-04; limit 1 → one wins, other `CONCEPT_ENTITLEMENT_EXHAUSTED`; unlimited → 1 and 2).
+- Pest: `tests/Feature/AdminConceptsApiTest.php` (13), `tests/Concurrency/ConceptUploadRaceTest.php` (3, `pg-race`: same key → one concept/receipt/N-04; limit 1 → one wins, other `CONCEPT_ENTITLEMENT_EXHAUSTED`; unlimited → 1 and 2).
 - JS: `tests/js/concept-upload-key.test.ts`. Browser: `tests/browser/admin-concepts.spec.ts` (3, desktop + phone, axe).
 
 ## Results (2026-12-04)
-- `bin/test` exit 0: 2346 passed (1 warning, SafeNextTest, pre-existing). `bin/ui-test` exit 0 (unit 278 pass, 0 fail). `bin/browser-test admin-concepts + admin-brief`: 10/10.
+- `bin/test` exit 0: 2347 passed (1 warning, SafeNextTest, pre-existing). `bin/ui-test` exit 0 (unit 278 pass, 0 fail). `bin/browser-test admin-concepts + admin-brief`: 10/10.
 - Parity Laravel `@admin&@api --only` the 6 7.5a titles: 3 passed (both list titles, refusals); 3 failed only at `GET /api/admin/projects/{id}/audit` (404, route is story 7.10), every assertion before it passed.
 - `@uploads&@api`: 11 failed: the 3 above; replace/revision titles (501, 7.5b/7.5c); finals titles (`/finals` 404, 7.8a).
 - `@admin&@ui --only "J12 |J14 "`: J12 passed with the real Concepts page; J14 passes the lost-answer/retry/second-upload steps and fails at line 42 `admin.deleteConcept` (story 7.6).
