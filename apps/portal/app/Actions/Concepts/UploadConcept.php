@@ -102,6 +102,7 @@ final class UploadConcept
                 fn () => $this->publish($projectId, $actorId, $requestKey, $digest, $conceptId, $fields, $upload),
                 fn () => new RuntimeException('Concept publication did not confirm'),
             );
+            $object = ['bucket' => $upload['bucket'], 'path' => $upload['path']];
         } catch (Throwable $e) {
             // A failure can follow a commit: an absent receipt read now never proves a rollback (`route.ts:329-345`).
             if ($e instanceof ApiException && $e->errorCode === ErrorCodes::REQUEST_KEY_MISMATCH) {
@@ -131,6 +132,13 @@ final class UploadConcept
             Log::warning('Concept publication unconfirmed', ['exception' => $e::class]);
             throw new ApiException('Publication outcome is unconfirmed; retry with the same requestKey', 409, ErrorCodes::CONCEPT_PUBLICATION_UNCONFIRMED,
                 ['requestKey' => $requestKey, 'uploadedObjectRetained' => true, 'uploadedObject' => $object]);
+        }
+
+        if (($result['replayed'] ?? false) === true) {
+            // Lost a same-key race: the winner owns the concept and its N-04. Our object is referenced by nothing.
+            rescue(fn () => $this->storage->remove([$object]), null, false);
+
+            return ['ok' => true, 'concept' => $result['concept'], 'projectStatus' => $result['projectStatus'], 'replayed' => true];
         }
 
         // A mail failure cannot turn a committed publication into a retryable error; the receipt stays the truth.
@@ -196,13 +204,13 @@ final class UploadConcept
     /**
      * @param  array{uploadMode: string, conceptId: string|null, conceptNumber: int|null, notes: string|null, assetNotes: string|null}  $fields
      * @param  array{bucket: string, path: string, mime: string, size: int}  $upload
-     * @return array{concept: array{id: string, number: int, status: string, notes: string|null}, projectStatus: string}
+     * @return array{concept: array{id: string, number: int, status: string, notes: string|null}, projectStatus: string, replayed?: true}
      */
     private function publish(string $projectId, string $actorId, string $requestKey, string $digest, string $conceptId, array $fields, array $upload): array
     {
         Locks::conceptUpload($projectId, $requestKey);
         if (($receipt = self::receipt($projectId, $requestKey, $digest)) !== null) {
-            return $receipt;
+            return [...$receipt, 'replayed' => true];
         }
         // The project row lock serialises different-key uploads: the phase, the next number (unique per project) and
         // the entitlement are all read under it, so a concurrent upload retries (40001) and sees the winner's state.

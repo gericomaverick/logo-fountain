@@ -1,11 +1,13 @@
 <?php
 
+use App\Actions\Concepts\UploadConcept;
 use App\Exceptions\ApiException;
 use App\Models\ClientMembership;
 use App\Models\Concept;
 use App\Models\Profile;
 use App\Models\Project;
 use App\Models\ProjectEntitlement;
+use App\Support\Audit;
 use App\Support\Storage\PrivateStorage;
 use Aws\CommandInterface;
 use Aws\Exception\AwsException;
@@ -34,8 +36,12 @@ beforeEach(function () {
         'portal.public_site_url' => 'https://portal.example.test']);
     $GLOBALS['acStorage'] = [];
     $GLOBALS['acDeleteFails'] = false;
+    unset($GLOBALS['acOnPut']);
     app()->instance(PrivateStorage::class, new PrivateStorage(new S3Client(T::options(function (CommandInterface $cmd) {
         $GLOBALS['acStorage'][] = [$cmd->getName(), $cmd['Key'] ?? null];
+        if ($cmd->getName() === 'PutObject' && isset($GLOBALS['acOnPut'])) {
+            ($GLOBALS['acOnPut'])();
+        }
         if ($cmd->getName() === 'DeleteObject' && $GLOBALS['acDeleteFails']) {
             return Create::rejectionFor(new AwsException('denied', $cmd, ['code' => 'AccessDenied']));
         }
@@ -158,6 +164,29 @@ it('replays a requestKey with the stored result and no new side effects; differe
     expect(acPost($project, ['file' => acFile(), 'requestKey' => $key, 'notes' => 'other'])->assertStatus(409)->json('error'))
         ->toMatchArray(['code' => 'REQUEST_KEY_MISMATCH', 'message' => 'Request key was already used for different upload content/action']);
     expect(DB::table('concepts')->count())->toBe(1);
+});
+
+it('a same-key race loser (receipt appears before its transaction) replays: one concept, one N-04, its own object deleted', function () {
+    [$project, $admin] = acProject();
+    $key = acKey();
+    $bytes = acPng();
+    $tmp = tempnam(sys_get_temp_dir(), 'acr');
+    file_put_contents($tmp, $bytes);
+    // The winner commits between the loser's early receipt check and its lock: seeded when the loser's object is stored.
+    $GLOBALS['acOnPut'] = function () use ($project, $admin, $key, $tmp) {
+        $concept = Concept::factory()->status('published')->create(['project_id' => $project->id, 'number' => 1]);
+        $digest = UploadConcept::digest([$project->id, 'concept', null, null, null, null, 'image/png'], $tmp);
+        Audit::record('concept_upload_request', $project->id, $admin->id, ['requestKey' => $key, 'digest' => $digest,
+            'result' => ['concept' => ['id' => $concept->id, 'number' => 1, 'status' => 'published', 'notes' => null], 'projectStatus' => 'CONCEPTS_READY']]);
+        unset($GLOBALS['acOnPut']);
+    };
+    $res = acPost($project, ['file' => acFile($bytes), 'requestKey' => $key])->assertOk()->json();
+    @unlink($tmp);
+    expect($res['replayed'] ?? null)->toBeTrue()->and($res['concept']['number'])->toBe(1)
+        ->and(DB::table('concepts')->count())->toBe(1)->and(MailFixtures::jobs())->toBe(0)
+        ->and(DB::table('audit_events')->where('type', 'like', 'email_sent:%')->count())->toBe(0)
+        ->and(array_column($GLOBALS['acStorage'], 0))->toBe(['PutObject', 'DeleteObject'])
+        ->and((int) DB::table('project_entitlements')->value('consumed_int'))->toBe(0);
 });
 
 it('recovers a commit whose answer failed: the receipt is read back and returned as recovered', function () {

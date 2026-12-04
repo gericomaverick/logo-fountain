@@ -19,6 +19,13 @@ D-05 upload half (`01-feature-inventory.md:90`), D-10 (`:95`), X-13 (`:144`), X-
 `tests/parity/pages/laravel/admin.ts`: the SIMULATED concepts read-state POST in `openProject` is gone (it now opens the real Concepts manager, whose load POSTs read-state); `uploadConcept` (incl. `loseResponse`) and `concepts()` implemented. Messages stays SIMULATED until 7.10.
 `tests/parity/scripts/laravel-stack.mjs`: also starts `seaweedfs` (the parity Laravel stack never started it, so every object upload failed with "Could not resolve host: seaweedfs").
 
+## Critic round 1
+- Blocker fixed: `publish` flags a receipt found inside the lock (`replayed`); the loser skips N-04, deletes its own unreferenced object (best effort) and returns `replayed: true`. Pest test forces that path deterministically (receipt seeded when the loser's object is stored).
+
+## Open items
+- The Concepts page controller builds a full `ProjectSnapshot` only for the brand name.
+- `admin-concepts.spec.ts` stubs HTTP; the real flow is covered by parity J12/J14.
+
 ## Tests
 - Pest: `tests/Feature/AdminConceptsApiTest.php` (12), `tests/Concurrency/ConceptUploadRaceTest.php` (3, `pg-race`: same key → one concept/receipt/N-04; limit 1 → one wins, other `CONCEPT_ENTITLEMENT_EXHAUSTED`; unlimited → 1 and 2).
 - JS: `tests/js/concept-upload-key.test.ts`. Browser: `tests/browser/admin-concepts.spec.ts` (3, desktop + phone, axe).
