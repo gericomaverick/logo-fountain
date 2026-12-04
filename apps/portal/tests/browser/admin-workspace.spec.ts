@@ -46,7 +46,7 @@ test('@ui admin workspace: summary, pending, concepts and properties', async ({ 
     await expect(props.locator('[data-order-status]')).toHaveText('Fulfilled');
     await expect(props.getByRole('heading', { name: 'Concepts' })).toBeVisible();
     // Only screens that exist get a section tab; no Reprocess while the order is fine.
-    await expect(page.getByRole('navigation', { name: 'Project sections' }).getByRole('link')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: 'Project sections' }).getByRole('link')).toHaveCount(2);
     await expect(page.getByRole('button', { name: 'Reprocess checkout session' })).toHaveCount(0);
 });
 

@@ -82,7 +82,7 @@ export default function Project({ projectId, snapshot: initial, user }: Props) {
             area="queue"
             areaHrefs={{ queue: '/admin', health: '/admin/health' }}
             userMenu={userMenu}
-            project={{ name: title, current: 'overview', hrefs: { overview: `/admin/projects/${projectId}` } }}
+            project={{ name: title, current: 'overview', hrefs: { overview: `/admin/projects/${projectId}`, brief: `/admin/projects/${projectId}/brief` } }}
             properties={<Properties projectId={projectId} snap={snap} onReprocessed={polling.refresh} />}
         >
             <Head title={title} />

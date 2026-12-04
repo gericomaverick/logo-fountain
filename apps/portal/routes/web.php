@@ -2,6 +2,7 @@
 
 use App\Domain\ProjectTimeline;
 use App\Http\Controllers\Pages\AccountController;
+use App\Http\Controllers\Pages\AdminProjectBriefPageController;
 use App\Http\Controllers\Pages\AdminProjectPageController;
 use App\Http\Controllers\Pages\AdminQueuePageController;
 use App\Http\Controllers\Pages\DashboardController;
@@ -53,6 +54,7 @@ Route::get('/project/{id}/brief', [ProjectBriefPageController::class, 'show'])->
 Route::get('/project/{id}/files', [ProjectFilesController::class, 'show'])->middleware('auth.verified')->name('project.files');
 Route::get('/admin', AdminQueuePageController::class)->middleware('admin')->name('admin.queue');
 Route::get('/admin/projects/{id}', AdminProjectPageController::class)->middleware('admin')->name('admin.project');
+Route::get('/admin/projects/{id}/brief', AdminProjectBriefPageController::class)->middleware('admin')->name('admin.project.brief');
 Route::get('/account', [AccountController::class, 'account'])->middleware('auth.verified')->name('account');
 Route::get('/invoices', [AccountController::class, 'invoices'])->middleware('auth.verified')->name('account.invoices');
 
@@ -112,6 +114,8 @@ if (app()->environment(['local', 'testing'])) {
             'user' => ['name' => 'Ada Admin', 'email' => 'ada@example.com'],
         ]);
     })->name('dev.admin-project');
+    // Story 7.4: the admin brief with a fixture; `?brief=0` the empty state.
+    Route::get('/dev/admin-brief', fn (Request $request) => Inertia::render('Admin/Brief', ['projectId' => '00000000-0000-4000-8000-0000000000a1', 'latestBrief' => $request->string('brief', '1')->toString() === '0' ? null : ['version' => 2, 'createdAt' => '2026-11-02T09:30:00.000Z', 'answers' => ['brandName' => 'Northvale Coffee', 'industry' => 'Coffee roastery', 'offerSummary' => "Small-batch beans.\nSold online.", 'audiencePrimary' => 'Home brewers']], 'user' => ['name' => 'Ada Admin', 'email' => 'ada@example.com']]))->name('dev.admin-brief');
     Route::get('/dev/dashboard', function (Request $request) {
         $rows = [
             ['id' => '00000000-0000-4000-8000-000000000001', 'status' => 'CONCEPTS_READY', 'packageCode' => 'professional', 'name' => 'Northvale Coffee', 'hasNewConcepts' => true, 'hasNewMessages' => false],

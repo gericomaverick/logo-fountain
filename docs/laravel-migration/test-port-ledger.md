@@ -62,7 +62,7 @@ Every existing Next.js test file, the inventory rows it protects, and where its 
 | 54 | `src/app/project/[id]/brief/editor-focus.test.ts` | 2 | C-05 | Keep TS (UI) | | Not started |
 | 55 | `src/components/allowances.test.ts` | 5 | C-03 | Keep TS (UI) | | Not started |
 | 56 | `src/components/auth-shell.test.ts` | 1 | A-01 | Keep TS (UI) | | Not started |
-| 57 | `src/components/brief-document.test.ts` | 2 | D-04 | Keep TS (UI) | | Not started |
+| 57 | `src/components/brief-document.test.ts` | 2 | D-04 | Keep TS (UI) | BriefDocument is the shared customer component (stories 6.5/6.6); admin page reuses it, covered by tests/Feature/AdminProjectBriefPageTest.php + tests/browser/admin-brief.spec.ts | Ported, story 7.4 |
 | 58 | `src/components/brief-field-input.test.ts` | 3 | C-05 | Keep TS (UI) | | Not started |
 | 59 | `src/components/brief-progress.test.ts` | 2 | C-05 | Keep TS (UI) | | Not started |
 | 60 | `src/components/header-nav.test.ts` | 4 | A-02,C-19 | Keep TS (UI) | | Not started |
